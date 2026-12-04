@@ -564,6 +564,13 @@ make('ui', 'ic_check', 64, 64, cv => {
   cv.paint(capsule(18, 33, 28, 43, 5), solid(WHITE));
   cv.paint(capsule(28, 43, 46, 22, 5), solid(WHITE));
 });
+make('ui', 'ic_hand', 64, 64, cv => {
+  outlined(cv, rrect(32, 40, 26, 24, 9), solid(hex('#f2c9a0')), 3);
+  outlined(cv, capsule(36, 32, 44, 12, 7), solid(hex('#f2c9a0')), 3);
+  outlined(cv, capsule(27, 40, 21, 20, 6), solid(hex('#f2c9a0')), 3);
+  outlined(cv, capsule(32, 46, 33, 28, 6), solid(hex('#e8b888')), 2);
+  cv.paint(rrect(26, 34, 8, 4, 2), withAlpha(WHITE, 0.4));
+});
 make('ui', 'role_tank', 64, 64, cv => {
   outlined(cv, shieldShape(32, 33, 42, 48), solid(hex('#cfe4ff')), 3);
 });

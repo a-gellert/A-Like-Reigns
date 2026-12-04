@@ -83,6 +83,9 @@ images {
   image: "/assets/gen/ui/ic_fist.png"
 }
 images {
+  image: "/assets/gen/ui/ic_hand.png"
+}
+images {
   image: "/assets/gen/ui/ic_heart.png"
 }
 images {

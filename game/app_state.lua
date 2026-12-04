@@ -10,4 +10,5 @@ return {
 	progress = nil,
 	golden_slot = nil,
 	last_result = nil,
+	paused = false,
 }

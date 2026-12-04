@@ -29,6 +29,10 @@ function M.init()
 	end
 end
 
+function M.is_active()
+	return M.is_gameplay_active
+end
+
 function M.gameplay_start()
 	if not M.has_sdk or M.is_gameplay_active then return end
 	M.is_gameplay_active = true

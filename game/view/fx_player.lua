@@ -6,6 +6,7 @@ local hand_view = require("game.view.hand_view")
 local cards = require("game.core.cards")
 local i18n = require("game.platform.i18n")
 local app_state = require("game.app_state")
+local beacon = require("game.platform.beacon")
 local TIMING = require("game.view.fx_timing")
 
 local M = {}
@@ -324,6 +325,7 @@ local function finish(self, fx)
 	board_view.sync(self, app_state.match)
 	hand_view.build(self, self.bv.L, app_state.match)
 	hand_view.update_buttons(self)
+	beacon.battle(self, app_state.match)
 	self.input_locked = (app_state.match.active ~= "A") or app_state.match.phase == "over"
 	if fx.on_done then fx.on_done() end
 end
@@ -347,7 +349,7 @@ function M.next_event(self)
 	end)
 end
 
-function M.play(self, events, on_done)
+function M.play(self, events, on_done, speed_mul)
 	if not events or #events == 0 then
 		if on_done then on_done() end
 		return
@@ -357,7 +359,7 @@ function M.play(self, events, on_done)
 		i = 0,
 		on_done = on_done,
 		token = self.bv and self.bv.token or 0,
-		speed = (#events > 12) and 0.66 or 1,
+		speed = ((#events > 12) and 0.66 or 1) * (speed_mul or 1),
 	}
 	self.input_locked = true
 	if hand_view and hand_view.update_buttons then hand_view.update_buttons(self) end

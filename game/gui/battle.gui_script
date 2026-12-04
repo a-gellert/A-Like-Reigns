@@ -1,25 +1,110 @@
--- Тонкий контроллер экрана боя: стол из app_state.match, рука и ввод.
--- Анимации событий — T07, бот — T08.
+-- Контроллер боя: стол, рука, события, бот, результат, обучение.
 local layout = require("game.view.layout")
 local board_view = require("game.view.board_view")
 local hand_view = require("game.view.hand_view")
 local fx_player = require("game.view.fx_player")
+local result_view = require("game.view.result_view")
+local tutorial_view = require("game.view.tutorial_view")
+local bot = require("game.ai.bot")
+local match = require("game.core.match")
 local app_state = require("game.app_state")
+local beacon = require("game.platform.beacon")
+
+local drive
+
+local function reset_match_state(self)
+	if self.match_seed ~= app_state.seed or self.stage_no ~= app_state.stage_no then
+		self.match_seed = app_state.seed
+		self.stage_no = app_state.stage_no
+		self.poki_started = false
+		self.brain_a = bot.new_brain((app_state.seed or 1) + 7, "normal")
+		self.brain_b = bot.new_brain((app_state.seed or 1) + 99,
+			(app_state.stage and app_state.stage.bot) or "normal")
+	end
+end
+
+local function show_result(self)
+	local state = app_state.match
+	if not state or state.phase ~= "over" or self.result then return end
+	print("[result] winner=" .. tostring(state.winner) .. " stage=" .. tostring(app_state.stage_no))
+	msg.post("#main", "gameplay_stop")
+	result_view.show(self, state, app_state.stage)
+	beacon.battle(self, state)
+end
+
+local function bot_step(self, side)
+	if not self.autoplay and side == "A" then
+		self.input_locked = false
+		hand_view.update_buttons(self)
+		return
+	end
+	if self.bot_pending then return end
+	self.bot_pending = true
+	timer.delay(0.15, false, function()
+		self.bot_pending = false
+		local state = app_state.match
+		if not state or app_state.paused then return end
+		if state.phase == "over" or state.active ~= side then
+			drive(self)
+			return
+		end
+		if not self.autoplay and side == "A" then
+			self.input_locked = false
+			return
+		end
+		local brain = side == "A" and self.brain_a or self.brain_b
+		local cmd = bot.next_command(state, brain)
+		local ok, events = match.apply(state, cmd)
+		if not ok then return end
+		print(string.format("[bot] %s %s card=%s active=%s", side, tostring(cmd.t),
+			tostring(cmd.card_uid), tostring(state.active)))
+		self.input_locked = true
+		fx_player.play(self, events, function() drive(self) end, 0.55)
+	end)
+end
+
+drive = function(self)
+	local state = app_state.match
+	if not state or app_state.paused then return end
+	if state.phase == "over" then
+		self.input_locked = true
+		show_result(self)
+		return
+	end
+	if self.result then return end
+	if state.active == "A" then
+		if self.autoplay then
+			bot_step(self, "A")
+		else
+			self.input_locked = false
+			hand_view.update_buttons(self)
+		end
+	else
+		bot_step(self, "B")
+	end
+end
 
 local function rebuild(self)
 	if not app_state.match then return end
 	fx_player.cancel(self)
+	result_view.clear(self)
+	tutorial_view.clear(self)
+	reset_match_state(self)
 	local L = layout.compute(window.get_size())
 	self.L = L
 	board_view.build(self, L, app_state.match)
 	hand_view.build(self, L, app_state.match)
 	hand_view.update_buttons(self)
+	tutorial_view.update(self, 0)
+	drive(self)
+	beacon.battle(self, app_state.match)
 end
 
 function init(self)
 	msg.post(".", "acquire_input_focus")
+	self.autoplay = (sys and sys.get_config_int and sys.get_config_int("duel.autoplay", 0) == 1) or false
 	self.on_events = function(events)
-		fx_player.play(self, events)
+		fx_player.play(self, events, function() drive(self) end, 0.85)
 	end
 	window.set_listener(function(script, event, data)
 		if event == window.WINDOW_EVENT_RESIZED then
@@ -31,15 +116,27 @@ end
 
 function update(self, dt)
 	hand_view.update(self, dt)
+	tutorial_view.update(self, dt)
 end
 
 function on_input(self, action_id, action)
+	if app_state.paused then return true end
+	if self.result then return result_view.on_input(self, action_id, action) end
+	if action.pressed and not self.poki_started then
+		self.poki_started = true
+		msg.post("#main", "gameplay_start")
+	end
 	return hand_view.on_input(self, action_id, action)
 end
 
 function on_message(self, message_id, message, sender)
 	if message_id == hash("match_ready") then
 		rebuild(self)
+	elseif message_id == hash("poki_resume") then
+		if self.bv then drive(self) end
+	elseif message_id == hash("poki_pause") then
+		self.input_locked = true
+		hand_view.update_buttons(self)
 	end
 end
 
