@@ -34,6 +34,15 @@ local function text(parent, x, y, value, color, scale, pivot)
 	return n
 end
 
+local function sprite(parent, atlas, image, x, y, w, h)
+	local n = gui.new_box_node(vmath.vector3(x, y, 0), vmath.vector3(w, h, 0))
+	gui.set_pivot(n, gui.PIVOT_CENTER)
+	gui.set_texture(n, atlas)
+	if image then gui.play_flipbook(n, image) end
+	if parent then gui.set_parent(n, parent) end
+	return n
+end
+
 local function frame(parent, vw, vh, t)
 	box(parent, vw * 0.5, t * 0.5, vw, t, C_FRAME)
 	box(parent, vw * 0.5, vh - t * 0.5, vw, t, C_FRAME)
@@ -83,6 +92,15 @@ local function build(self)
 	text(root, L.vw * 0.5, 30, "tap / click to place marker", C_DIM, 0.8, gui.PIVOT_CENTER)
 	self.hint = text(root, 24, 30, "click: -", C_YELLOW, 0.9, gui.PIVOT_W)
 	self.turn_badge = text(root, S.turn_badge.x, S.turn_badge.y, "T1", C_TEXT, 0.8)
+
+	-- Проверка сгенерированных атласов (T03): рамка, карта, чип, кнопка, портрет, фон.
+	local sx0 = L.vw * 0.5 - 210
+	sprite(root, "ui", "slot_ally", sx0, 110, 66, 77)
+	sprite(root, "ui", "card_magic", sx0 + 90, 110, 59, 82)
+	sprite(root, "ui", "heart_red", sx0 + 180, 110, 52, 52)
+	sprite(root, "ui", "btn_end_turn", sx0 + 270, 110, 62, 62)
+	sprite(root, "heroes", "paladin", sx0 + 360, 110, 64, 64)
+	sprite(root, "bg", nil, L.vw - 130, L.vh - 130, 200, 200)
 
 	print(string.format("[layout] window=%dx%d orientation=%s vw=%d vh=%d scale=%.3f ox=%.1f oy=%.1f",
 		w, h, L.orientation, L.vw, L.vh, L.scale, L.ox, L.oy))

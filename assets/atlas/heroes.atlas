@@ -1,0 +1,58 @@
+images {
+  image: "/assets/gen/heroes/alchemist.png"
+}
+images {
+  image: "/assets/gen/heroes/archer.png"
+}
+images {
+  image: "/assets/gen/heroes/bannerman.png"
+}
+images {
+  image: "/assets/gen/heroes/bard.png"
+}
+images {
+  image: "/assets/gen/heroes/berserker.png"
+}
+images {
+  image: "/assets/gen/heroes/cmdr_goblin.png"
+}
+images {
+  image: "/assets/gen/heroes/cmdr_player.png"
+}
+images {
+  image: "/assets/gen/heroes/goblin_brute.png"
+}
+images {
+  image: "/assets/gen/heroes/goblin_shaman.png"
+}
+images {
+  image: "/assets/gen/heroes/goblin_stabber.png"
+}
+images {
+  image: "/assets/gen/heroes/golem.png"
+}
+images {
+  image: "/assets/gen/heroes/ice_mage.png"
+}
+images {
+  image: "/assets/gen/heroes/orc_guard.png"
+}
+images {
+  image: "/assets/gen/heroes/paladin.png"
+}
+images {
+  image: "/assets/gen/heroes/priestess.png"
+}
+images {
+  image: "/assets/gen/heroes/pyromancer.png"
+}
+images {
+  image: "/assets/gen/heroes/rogue.png"
+}
+images {
+  image: "/assets/gen/heroes/skeleton_archer.png"
+}
+images {
+  image: "/assets/gen/heroes/warrior.png"
+}
+extrude_borders: 2

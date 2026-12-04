@@ -1,0 +1,142 @@
+images {
+  image: "/assets/gen/ui/arrow_head.png"
+}
+images {
+  image: "/assets/gen/ui/arrow_seg.png"
+}
+images {
+  image: "/assets/gen/ui/btn_end_turn.png"
+}
+images {
+  image: "/assets/gen/ui/btn_mulligan.png"
+}
+images {
+  image: "/assets/gen/ui/btn_rewarded.png"
+}
+images {
+  image: "/assets/gen/ui/btn_wide.png"
+}
+images {
+  image: "/assets/gen/ui/card_back.png"
+}
+images {
+  image: "/assets/gen/ui/card_magic.png"
+}
+images {
+  image: "/assets/gen/ui/card_spell.png"
+}
+images {
+  image: "/assets/gen/ui/card_strike.png"
+}
+images {
+  image: "/assets/gen/ui/card_support.png"
+}
+images {
+  image: "/assets/gen/ui/cost_gem.png"
+}
+images {
+  image: "/assets/gen/ui/crystal_off.png"
+}
+images {
+  image: "/assets/gen/ui/crystal_on.png"
+}
+images {
+  image: "/assets/gen/ui/fx_crack.png"
+}
+images {
+  image: "/assets/gen/ui/fx_flame.png"
+}
+images {
+  image: "/assets/gen/ui/fx_ring.png"
+}
+images {
+  image: "/assets/gen/ui/fx_spark.png"
+}
+images {
+  image: "/assets/gen/ui/heart_green.png"
+}
+images {
+  image: "/assets/gen/ui/heart_red.png"
+}
+images {
+  image: "/assets/gen/ui/ic_aoe.png"
+}
+images {
+  image: "/assets/gen/ui/ic_break.png"
+}
+images {
+  image: "/assets/gen/ui/ic_burn.png"
+}
+images {
+  image: "/assets/gen/ui/ic_draw.png"
+}
+images {
+  image: "/assets/gen/ui/ic_energy.png"
+}
+images {
+  image: "/assets/gen/ui/ic_fire.png"
+}
+images {
+  image: "/assets/gen/ui/ic_fist.png"
+}
+images {
+  image: "/assets/gen/ui/ic_heart.png"
+}
+images {
+  image: "/assets/gen/ui/ic_ice.png"
+}
+images {
+  image: "/assets/gen/ui/ic_pierce.png"
+}
+images {
+  image: "/assets/gen/ui/ic_poison.png"
+}
+images {
+  image: "/assets/gen/ui/ic_shield.png"
+}
+images {
+  image: "/assets/gen/ui/ic_star.png"
+}
+images {
+  image: "/assets/gen/ui/ic_sword.png"
+}
+images {
+  image: "/assets/gen/ui/lock.png"
+}
+images {
+  image: "/assets/gen/ui/panel.png"
+}
+images {
+  image: "/assets/gen/ui/role_fighter.png"
+}
+images {
+  image: "/assets/gen/ui/role_mage.png"
+}
+images {
+  image: "/assets/gen/ui/role_support.png"
+}
+images {
+  image: "/assets/gen/ui/role_tank.png"
+}
+images {
+  image: "/assets/gen/ui/shield_chip.png"
+}
+images {
+  image: "/assets/gen/ui/skull.png"
+}
+images {
+  image: "/assets/gen/ui/slot_ally.png"
+}
+images {
+  image: "/assets/gen/ui/slot_empty.png"
+}
+images {
+  image: "/assets/gen/ui/slot_enemy.png"
+}
+images {
+  image: "/assets/gen/ui/slot_tank_ally.png"
+}
+images {
+  image: "/assets/gen/ui/slot_tank_enemy.png"
+}
+extrude_borders: 2
