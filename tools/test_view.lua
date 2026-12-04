@@ -21,6 +21,7 @@ end
 local function near(a, b, eps, msg)
 	if math.abs(a - b) > (eps or 1e-6) then error((msg or "") .. " expected " .. tostring(b) .. ", got " .. tostring(a), 2) end
 end
+local function truthy(v, msg) if not v then error(msg or "expected truthy", 2) end end
 
 test("compute(720,1280): портрет, scale 1, без letterbox", function()
 	local L = layout.compute(720, 1280)
@@ -109,6 +110,66 @@ test("to_pick: центр виртуального канваса -> центр 
 	near(px, 360); near(py, 640)
 	local qx, qy = layout.virtual_to_pick(L, 800, 450)
 	near(qx, 360); near(qy, 640)
+end)
+
+------------------------------------------------------------------ i18n / save
+local i18n = require("game.platform.i18n")
+
+test("i18n: паритет ключей en/ru/pt/tr", function()
+	local base = i18n.table("en")
+	local count = 0
+	for _ in pairs(base) do count = count + 1 end
+	truthy(count >= 25, "ключей " .. count)
+	for _, lang in ipairs({ "ru", "pt", "tr" }) do
+		local t = i18n.table(lang)
+		for k in pairs(base) do
+			if t[k] == nil then error(lang .. " missing key " .. k) end
+		end
+		for k in pairs(t) do
+			if base[k] == nil then error(lang .. " extra key " .. k) end
+		end
+	end
+end)
+
+test("i18n: t с параметрами, fallback и неизвестный ключ", function()
+	i18n.set_language("en")
+	eq(i18n.t("pick_heroes", { n = 4 }), "Pick 4")
+	eq(i18n.t("end_turn"), "End turn")
+	i18n.set_language("ru")
+	eq(i18n.t("pick_heroes", { n = 4 }), "Выбери 4")
+	eq(i18n.t("no_such_key_xyz"), "no_such_key_xyz")
+	i18n.set_language("de")
+	eq(i18n.get_language(), "en", "неподдерживаемый язык -> en")
+end)
+
+test("i18n: detect_language читает отладочный duel.lang", function()
+	_G.sys = {
+		get_config_string = function(key, default)
+			if key == "duel.lang" then return "ru" end
+			return default
+		end,
+	}
+	eq(i18n.detect_language(), "ru")
+	_G.sys = nil
+	i18n.set_language("en")
+end)
+
+test("save: roundtrip, битые данные и отсутствие sys", function()
+	local stored = nil
+	_G.sys = {
+		get_save_file = function(app, file) return app .. "/" .. file end,
+		save = function(path, tbl) stored = tbl; return true end,
+		load = function(path) return stored end,
+	}
+	local save = require("game.platform.save")
+	truthy(save.save({ v = 1, stage = 3 }))
+	local d = save.load()
+	eq(d.v, 1); eq(d.stage, 3)
+	_G.sys.load = function() return "junk" end
+	eq(save.load(), nil, "строка вместо таблицы -> nil")
+	_G.sys = nil
+	eq(save.load(), nil, "вне движка -> nil")
+	eq(save.save({}), false)
 end)
 
 print(string.format("\n%d passed, %d failed", passed, failed))

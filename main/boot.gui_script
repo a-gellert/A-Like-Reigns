@@ -2,6 +2,8 @@
 -- Root-нода стоит в (ox, oy) с масштабом scale; все дети — в виртуальных координатах.
 -- Клик ставит маркер в виртуальной точке и печатает сырые поля action для калибровки.
 local layout = require("game.view.layout")
+local i18n = require("game.platform.i18n")
+local poki = require("game.platform.poki")
 
 local C_BG = vmath.vector4(0.05, 0.045, 0.07, 1)
 local C_CANVAS = vmath.vector4(0.10, 0.11, 0.16, 1)
@@ -89,6 +91,8 @@ local function build(self)
 
 	text(root, 24, L.vh - 34, string.format("%s  %dx%d  scale %.2f", L.orientation, L.vw, L.vh, L.scale), C_TEXT, 1, gui.PIVOT_W)
 	text(root, 24, L.vh - 66, string.format("window %dx%d  ox %.1f oy %.1f", w, h, L.ox, L.oy), C_DIM, 0.8, gui.PIVOT_W)
+	text(root, 24, 210, i18n.t("end_turn") .. "  ·  " .. i18n.t("stage", { n = 1 }), C_TEXT, 1.0, gui.PIVOT_W)
+	text(root, 24, 185, "lang=" .. i18n.get_language() .. "  poki=" .. tostring(poki.has_sdk), C_DIM, 0.7, gui.PIVOT_W)
 	text(root, L.vw * 0.5, 30, "tap / click to place marker", C_DIM, 0.8, gui.PIVOT_CENTER)
 	self.hint = text(root, 24, 30, "click: -", C_YELLOW, 0.9, gui.PIVOT_W)
 	self.turn_badge = text(root, S.turn_badge.x, S.turn_badge.y, "T1", C_TEXT, 0.8)
@@ -122,6 +126,8 @@ function init(self)
 	self.token = 0
 	self.root = nil
 	self.marker = nil
+	poki.init()
+	i18n.detect_language()
 	self.background = box(nil, 0, 0, 8192, 8192, C_BG)
 	gui.set_pivot(self.background, gui.PIVOT_SW)
 	msg.post(".", "acquire_input_focus")
