@@ -23,7 +23,7 @@ powershell -File tools/package.ps1          # dist/duel4x4-web.zip
 ## Проверки
 
 ```powershell
-powershell -File tools/test.ps1             # 50 юнит-тестов
+powershell -File tools/test.ps1             # 60 юнит-тестов
 powershell -File tools/smoke.ps1 -Size 720x1280 -Steps "wait:6;shot:boot"
 powershell -File tools/smoke_all.ps1        # полный smoke (debug-сборка)
 powershell -File tools/sim.ps1 200 normal 1 # баланс
@@ -37,4 +37,5 @@ powershell -File tools/sim.ps1 200 normal 1 # баланс
 - `docs/BALANCE.md` — баланс (решение владельца).
 - `docs/PLAN.md` — порядок работ.
 
-Графика — процедурные заглушки (`node tools/gen_placeholders.js`), звука пока нет (`TODO(owner)`).
+Графика — процедурные иллюстрации (`node tools/gen_placeholders.js`): портреты героев,
+резные рамки, стол, пергамент, HUD и эффекты; звук — сгенерированные сэмплы (`tools/gen_sfx.js`).

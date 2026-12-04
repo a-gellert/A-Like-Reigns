@@ -26,4 +26,8 @@ return {
 	tutorial_drag = "Перетащи карту на врага",
 	tutorial_end_turn = "Нажми «Конец хода»",
 	last_stand = "Последний рубеж",
+	card_strike = "Сталь",
+	card_magic = "Пламя",
+	card_support = "Свет",
+	card_spell = "Тайна",
 }

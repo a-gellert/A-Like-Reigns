@@ -74,7 +74,7 @@ local function portrait_slots()
 	end
 	return {
 		orientation = "portrait", vw = 720, vh = 1280,
-		field = { x = 360, y = 850, w = 680, h = 470 },
+		field = { x = 360, y = 850, w = 690, h = 470 },
 		slot_w = 160, slot_h = 185,
 		enemy = enemy, ally = ally,
 		commander = {
@@ -86,11 +86,15 @@ local function portrait_slots()
 		deck = { x = 185, y = 540, w = 48, h = 64 },
 		discard = { x = 185, y = 455 },
 		enemy_hand = { x = 470, y = 1190 },
-		enemy_shield = { x = 250, y = 1190 },
-		hand = { x = 360, y = 250, card_w = 190, card_h = 265, span = 690 },
+		enemy_shield = { x = 286, y = 1188 },
+		enemy_deck = nil,
+		hand = { x = 360, y = 210, card_w = 190, card_h = 265, span = 690 },
 		mulligan = { x = 500, y = 540, w = 100, h = 100 },
 		end_turn = { x = 630, y = 540, r = 60 },
-		menu = { x = 670, y = 1240, w = 64, h = 64 },
+		menu = { x = 680, y = 1240, w = 64, h = 64 },
+		sound = { x = 600, y = 1240, w = 64, h = 64 },
+		stage_bar = { x = 132, y = 1238, w = 252, h = 50 },
+		gold = { x = 92, y = 1160, w = 168, h = 48 },
 		turn_badge = { x = 60, y = 1090, w = 96, h = 54 },
 		fury_badge = { x = 660, y = 1090, w = 96, h = 54 },
 		log = nil,
@@ -98,34 +102,38 @@ local function portrait_slots()
 end
 
 local function landscape_slots()
-	local xs = { 530, 750, 970, 1190 }
+	local xs = { 500, 700, 900, 1100 }
 	local enemy, ally = {}, {}
 	for i = 1, 4 do
-		enemy[i] = { x = xs[i], y = 640 }
-		ally[i] = { x = xs[i], y = 370 }
+		enemy[i] = { x = xs[i], y = 600 }
+		ally[i] = { x = xs[i], y = 375 }
 	end
 	return {
 		orientation = "landscape", vw = 1600, vh = 900,
-		field = { x = 800, y = 500, w = 1120, h = 620 },
+		field = { x = 800, y = 488, w = 1040, h = 560 },
 		slot_w = 190, slot_h = 220,
 		enemy = enemy, ally = ally,
 		commander = {
-			ally = { x = 110, y = 110, w = 160, h = 190 },
-			enemy = { x = 1490, y = 790, w = 160, h = 190 },
+			ally = { x = 95, y = 108, w = 160, h = 190 },
+			enemy = { x = 800, y = 810, w = 158, h = 172 },
 		},
-		energy = { x = 290, y = 75 },
-		energy_crystal = 40,
-		deck = { x = 290, y = 160, w = 70, h = 95 },
-		discard = { x = 390, y = 160 },
-		enemy_hand = { x = 1330, y = 820 },
-		enemy_shield = { x = 1490, y = 650 },
-		hand = { x = 800, y = 125, card_w = 170, card_h = 235, span = 780 },
-		mulligan = { x = 1330, y = 100, w = 120, h = 120 },
-		end_turn = { x = 1490, y = 100, r = 75 },
-		menu = { x = 190, y = 832, w = 64, h = 64 },
-		turn_badge = { x = 80, y = 830, w = 110, h = 60 },
-		fury_badge = { x = 1200, y = 830, w = 110, h = 60 },
-		log = { x = 1520, y = 400, w = 140, h = 260 },
+		energy = { x = 285, y = 78 },
+		energy_crystal = 38,
+		deck = { x = 1380, y = 285, w = 72, h = 100 },
+		discard = { x = 1470, y = 285, w = 58, h = 80 },
+		enemy_hand = { x = 470, y = 815 },
+		enemy_shield = { x = 905, y = 752 },
+		enemy_deck = { x = 1160, y = 805, w = 66, h = 92 },
+		hand = { x = 780, y = 140, card_w = 170, card_h = 235, span = 680 },
+		mulligan = { x = 1180, y = 150, w = 120, h = 120 },
+		end_turn = { x = 1470, y = 105, r = 74 },
+		menu = { x = 1540, y = 844, w = 64, h = 64 },
+		sound = { x = 1450, y = 844, w = 64, h = 64 },
+		stage_bar = { x = 210, y = 856, w = 320, h = 58 },
+		gold = { x = 112, y = 786, w = 176, h = 50 },
+		turn_badge = { x = 344, y = 740, w = 100, h = 48 },
+		fury_badge = { x = 1370, y = 690, w = 110, h = 54 },
+		log = nil,
 	}
 end
 

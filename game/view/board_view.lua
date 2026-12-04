@@ -6,6 +6,8 @@
 local rules = require("game.core.rules")
 local motion = require("game.view.motion")
 local T = require("game.data.tuning")
+local i18n = require("game.platform.i18n")
+local app_state = require("game.app_state")
 
 local M = {}
 
@@ -15,6 +17,8 @@ local C = {
 	badge = vmath.vector4(0.07, 0.06, 0.10, 0.88),
 	fury = vmath.vector4(0.55, 0.10, 0.10, 0.94),
 	dim = vmath.vector4(0.80, 0.76, 0.66, 1),
+	gold = vmath.vector4(1.0, 0.82, 0.30, 1),
+	cream = vmath.vector4(0.98, 0.93, 0.82, 1),
 }
 
 local function new_box(parent, x, y, w, h, color)
@@ -97,8 +101,8 @@ local function build_hero(bv, S, side, index)
 	gui.set_color(shadow, vmath.vector4(1, 1, 1, 0.35))
 	local group = new_box(outer, 0, 0, 1, 1, vmath.vector4(0, 0, 0, 0))
 	local frame = new_sprite(group, "ui", is_ally and "slot_ally" or "slot_enemy", 0, 0, w, h)
-	local ps = math.min(w - 34, h - 50)
-	local portrait = new_sprite(group, "heroes", is_ally and "paladin" or "goblin_brute", 0, 4, ps, ps)
+	local ps = math.min(w - 42, h - 56)
+	local portrait = new_sprite(group, "heroes", is_ally and "paladin" or "goblin_brute", 0, 2, ps, ps)
 	local role = new_sprite(group, "ui", "role_fighter", -w / 2 + 22, h / 2 - 22, 26, 26)
 
 	local hx = w / 2 - 26
@@ -141,9 +145,9 @@ local function build_commander(bv, S, side)
 	gui.set_color(shadow, vmath.vector4(1, 1, 1, 0.35))
 	local group = new_box(outer, 0, 0, 1, 1, vmath.vector4(0, 0, 0, 0))
 	local frame = new_sprite(group, "ui", is_ally and "slot_ally" or "slot_enemy", 0, 0, w, h)
-	local ps = math.min(w - 30, h - 38)
+	local ps = math.min(w - 38, h - 46)
 	local img = is_ally and "cmdr_player" or "cmdr_goblin"
-	local portrait = new_sprite(group, "heroes", img, 0, 6, ps, ps)
+	local portrait = new_sprite(group, "heroes", img, 0, 4, ps, ps)
 
 	local heart_size = math.floor(h * 0.2)
 	local hx = w / 2 - 20
@@ -182,31 +186,88 @@ local function build_energy(bv, S)
 	end
 	-- текст только при избытке энергии (Прилив маны): «+1»
 	local text = new_text(bv.root, e.x + (T.energy + 1) / 2 * step, e.y, "", 0.62)
-	bv.energy = { nodes = nodes, text = text, crystal = crystal }
+	local count = new_text(bv.root, e.x, e.y - crystal * 0.95, "0/" .. tostring(T.energy), 0.5, C.cream)
+	bv.energy = { nodes = nodes, text = text, count = count, crystal = crystal }
 end
 
 local function build_deck(bv, S)
 	local d = S.deck
+	-- стопка из трёх рубашек: видно, что это колода
+	new_sprite(bv.root, "ui", "card_back", d.x + 5, d.y - 5, d.w, d.h)
+	new_sprite(bv.root, "ui", "card_back", d.x + 2.5, d.y - 2.5, d.w, d.h)
 	local back = new_sprite(bv.root, "ui", "card_back", d.x, d.y, d.w, d.h)
-	local count = new_text(bv.root, d.x, d.y, "0", 0.7)
+	local badge = new_sprite(bv.root, "ui", "badge_round", d.x + d.w * 0.38, d.y - d.h * 0.38, 30, 30)
+	local count = new_text(bv.root, d.x + d.w * 0.38, d.y - d.h * 0.38, "0", 0.52)
 	local dd = S.discard
 	local discard = new_sprite(bv.root, "ui", "card_back", dd.x, dd.y, math.max(32, d.w * 0.84), math.max(44, d.h * 0.84))
-	local discard_count = new_text(bv.root, dd.x, dd.y, "0", 0.58)
-	bv.deck = { back = back, count = count, discard = discard, discard_count = discard_count }
+	gui.set_color(discard, vmath.vector4(0.62, 0.60, 0.70, 1))
+	local discard_count = new_text(bv.root, dd.x, dd.y, "0", 0.5)
+	bv.deck = { back = back, count = count, badge = badge, discard = discard, discard_count = discard_count }
+end
+
+-- Колода врага в верхнем правом углу (как в референсе).
+local function build_enemy_deck(bv, S)
+	local ed = S.enemy_deck
+	if not ed then return end
+	new_sprite(bv.root, "ui", "card_back_enemy", ed.x + 5, ed.y - 5, ed.w, ed.h)
+	new_sprite(bv.root, "ui", "card_back_enemy", ed.x + 2.5, ed.y - 2.5, ed.w, ed.h)
+	local back = new_sprite(bv.root, "ui", "card_back_enemy", ed.x, ed.y, ed.w, ed.h)
+	local badge = new_sprite(bv.root, "ui", "badge_round", ed.x + ed.w * 0.38, ed.y - ed.h * 0.38, 28, 28)
+	local count = new_text(bv.root, ed.x + ed.w * 0.38, ed.y - ed.h * 0.38, "0", 0.5)
+	bv.enemy_deck = { back = back, count = count, badge = badge }
+end
+
+-- Этапы, золото и декор стола.
+local function build_hud(bv, S, L)
+	local sb = S.stage_bar
+	local stage = (app_state.progress and app_state.progress.stage) or app_state.stage_no or 1
+	local first = math.max(1, math.min(stage - 2, 6))
+	new_sprite(bv.root, "ui", "hud_ribbon", sb.x, sb.y, sb.w, sb.h)
+	bv.stage_nums = {}
+	for i = 1, 5 do
+		local n = first + i - 1
+		local x = sb.x - sb.w * 0.335 + (i - 1) * sb.w * 0.168
+		if n == stage then
+			new_sprite(bv.root, "ui", "hud_stage_gem", x, sb.y, 42, 42)
+		end
+		local t = new_text(bv.root, x, sb.y, tostring(n), n == stage and 0.64 or 0.52,
+			n == stage and C.gold or vmath.vector4(0.85, 0.80, 0.70, 1))
+		bv.stage_nums[i] = t
+	end
+	new_sprite(bv.root, "ui", "skull", sb.x + sb.w * 0.43, sb.y, 30, 30)
+
+	local gp = S.gold
+	new_sprite(bv.root, "ui", "hud_pill", gp.x, gp.y, gp.w, gp.h)
+	new_sprite(bv.root, "ui", "ic_coin", gp.x - gp.w * 0.32, gp.y, 34, 34)
+	bv.gold_text = new_text(bv.root, gp.x + gp.w * 0.05, gp.y, "0", 0.7, C.gold)
+
+	local deco = {
+		landscape = {
+			{ img = "deco_barrel", x = 72, y = 646, w = 148, h = 162 },
+			{ img = "deco_coins", x = 96, y = 430, w = 160, h = 116 },
+			{ img = "deco_rune", x = 68, y = 320, w = 122, h = 140 },
+			{ img = "deco_rune", x = 1524, y = 512, w = 118, h = 135 },
+		},
+		portrait = {},
+	}
+	for _, d in ipairs(deco[L.orientation] or {}) do
+		local n = new_sprite(bv.root, "ui", d.img, d.x, d.y, d.w, d.h)
+		gui.set_color(n, vmath.vector4(1, 1, 1, 0.96))
+	end
 end
 
 local function build_turn(bv, S)
 	local tb = S.turn_badge
-	local panel = new_panel(bv.root, tb.x, tb.y, tb.w, tb.h, C.badge)
-	local text = new_text(bv.root, tb.x, tb.y, "0", 0.9)
+	new_sprite(bv.root, "ui", "hud_pill", tb.x, tb.y, tb.w, tb.h)
+	local text = new_text(bv.root, tb.x, tb.y, "0", 0.78, C.cream)
 
 	local fb = S.fury_badge
 	local fury_panel = new_panel(bv.root, fb.x, fb.y, fb.w, fb.h, C.fury)
-	local fire = new_sprite(bv.root, "ui", "ic_fire", fb.x - fb.w * 0.22, fb.y, 24, 24)
-	local fury_text = new_text(bv.root, fb.x + fb.w * 0.12, fb.y, "+0", 0.72)
+	local fire = new_sprite(bv.root, "ui", "ic_fire", fb.x - fb.w * 0.22, fb.y, 26, 26)
+	local fury_text = new_text(bv.root, fb.x + fb.w * 0.12, fb.y, "+0", 0.7)
 	show(fury_panel, false); show(fire, false); show(fury_text, false)
 
-	bv.turn = { panel = panel, text = text, fury_panel = fury_panel, fire = fire, fury_text = fury_text }
+	bv.turn = { text = text, fury_panel = fury_panel, fire = fire, fury_text = fury_text }
 end
 
 -- Кнопки без подписей: значок говорит сам. Каждая — узел-кнопка внутри узла-пружины.
@@ -225,6 +286,9 @@ local function build_buttons(bv, S)
 	local e = S.end_turn
 	local r = e.r
 	local end_btn = make_button(bv, "btn_end_turn", e.x, e.y, r * 2, r * 2)
+	-- надпись на кнопке (у Poki допустимо: это основное действие)
+	local label = new_text(end_btn.holder, 0, -r * 0.40, string.upper(i18n.t("end_turn")), 0.46, C.white)
+	end_btn.label = label
 
 	local m = S.mulligan
 	local mull = make_button(bv, "btn_mulligan", m.x, m.y, m.w, m.h)
@@ -259,9 +323,19 @@ function M.build(self, L, state)
 	bv.background = bg
 	new_box(root, L.vw * 0.5, L.vh * 0.5, L.vw, L.vh, vmath.vector4(0, 0, 0, 0.10))
 
+	-- пергамент-поле: отдельный 9-slice, чтобы совпадал с любой ориентацией
+	local f = S.field
+	local fshadow = new_sprite(root, "ui", "card_shadow", f.x + 10, f.y - 14, f.w * 1.02, f.h * 1.06)
+	gui.set_color(fshadow, vmath.vector4(1, 1, 1, 0.55))
+	local parch = new_sprite(root, "ui", "parchment", f.x, f.y, f.w, f.h)
+	gui.set_slice9(parch, vmath.vector4(96, 96, 96, 96))
+	bv.parchment = parch
+
 	build_energy(bv, S)
 	build_deck(bv, S)
+	build_enemy_deck(bv, S)
 	build_turn(bv, S)
+	build_hud(bv, S, L)
 
 	for i = 1, 4 do
 		build_hero(bv, S, "A", i)
@@ -311,7 +385,7 @@ local function sync_hero(u, h, side)
 	set_portrait(u, unit_image(h))
 	gui.set_scale(u.portrait, vmath.vector3(1, 1, 1))
 	if tank then
-		local ps = math.min(u.w, u.h) * 0.64
+		local ps = math.min(u.w - 42, u.h - 56)
 		gui.set_size(u.portrait, vmath.vector3(ps, ps, 0))
 	end
 
@@ -535,9 +609,14 @@ function M.sync(self, state)	local bv = self.bv
 	end
 	local extra = energy - T.energy
 	gui.set_text(bv.energy.text, extra > 0 and ("+" .. tostring(extra)) or "")
+	gui.set_text(bv.energy.count, tostring(energy) .. "/" .. tostring(math.max(T.energy, energy)))
 
 	gui.set_text(bv.deck.count, tostring(#side.deck))
 	gui.set_text(bv.deck.discard_count, tostring(#side.discard))
+	if bv.enemy_deck then gui.set_text(bv.enemy_deck.count, tostring(#state.sides.B.deck)) end
+	if bv.gold_text then
+		gui.set_text(bv.gold_text, tostring((app_state.progress and app_state.progress.gold) or 0))
+	end
 
 	local eh = bv.enemy_hand
 	local n = math.min(#state.sides.B.hand, 5)
@@ -548,7 +627,7 @@ function M.sync(self, state)	local bv = self.bv
 		local total = (n > 0) and ((n - 1) * step + eh.w) or 0
 		for i = 1, n do
 			local x = eh.x - total / 2 + eh.w / 2 + (i - 1) * step
-			eh.nodes[i] = new_sprite(bv.root, "ui", "card_back", x, eh.y, eh.w, eh.h)
+			eh.nodes[i] = new_sprite(bv.root, "ui", "card_back_enemy", x, eh.y, eh.w, eh.h)
 		end
 		eh.count = n
 	end

@@ -5,6 +5,21 @@ images {
   image: "/assets/gen/ui/arrow_seg.png"
 }
 images {
+  image: "/assets/gen/ui/art_magic.png"
+}
+images {
+  image: "/assets/gen/ui/art_spell.png"
+}
+images {
+  image: "/assets/gen/ui/art_strike.png"
+}
+images {
+  image: "/assets/gen/ui/art_support.png"
+}
+images {
+  image: "/assets/gen/ui/badge_round.png"
+}
+images {
   image: "/assets/gen/ui/btn_end_turn.png"
 }
 images {
@@ -14,10 +29,16 @@ images {
   image: "/assets/gen/ui/btn_rewarded.png"
 }
 images {
+  image: "/assets/gen/ui/btn_stone.png"
+}
+images {
   image: "/assets/gen/ui/btn_wide.png"
 }
 images {
   image: "/assets/gen/ui/card_back.png"
+}
+images {
+  image: "/assets/gen/ui/card_back_enemy.png"
 }
 images {
   image: "/assets/gen/ui/card_magic.png"
@@ -44,6 +65,24 @@ images {
   image: "/assets/gen/ui/crystal_on.png"
 }
 images {
+  image: "/assets/gen/ui/deco_barrel.png"
+}
+images {
+  image: "/assets/gen/ui/deco_coins.png"
+}
+images {
+  image: "/assets/gen/ui/deco_rune.png"
+}
+images {
+  image: "/assets/gen/ui/fx_burst.png"
+}
+images {
+  image: "/assets/gen/ui/fx_burst_blue.png"
+}
+images {
+  image: "/assets/gen/ui/fx_comet.png"
+}
+images {
   image: "/assets/gen/ui/fx_crack.png"
 }
 images {
@@ -56,7 +95,13 @@ images {
   image: "/assets/gen/ui/fx_halo.png"
 }
 images {
+  image: "/assets/gen/ui/fx_orb.png"
+}
+images {
   image: "/assets/gen/ui/fx_ring.png"
+}
+images {
+  image: "/assets/gen/ui/fx_slash.png"
 }
 images {
   image: "/assets/gen/ui/fx_spark.png"
@@ -66,6 +111,15 @@ images {
 }
 images {
   image: "/assets/gen/ui/heart_red.png"
+}
+images {
+  image: "/assets/gen/ui/hud_pill.png"
+}
+images {
+  image: "/assets/gen/ui/hud_ribbon.png"
+}
+images {
+  image: "/assets/gen/ui/hud_stage_gem.png"
 }
 images {
   image: "/assets/gen/ui/ic_aoe.png"
@@ -134,6 +188,9 @@ images {
   image: "/assets/gen/ui/ic_next.png"
 }
 images {
+  image: "/assets/gen/ui/ic_pause.png"
+}
+images {
   image: "/assets/gen/ui/ic_pierce.png"
 }
 images {
@@ -186,6 +243,12 @@ images {
 }
 images {
   image: "/assets/gen/ui/panel.png"
+}
+images {
+  image: "/assets/gen/ui/parchment.png"
+}
+images {
+  image: "/assets/gen/ui/portrait_ring.png"
 }
 images {
   image: "/assets/gen/ui/role_fighter.png"

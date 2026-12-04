@@ -26,4 +26,8 @@ return {
 	tutorial_drag = "Drag a card onto an enemy",
 	tutorial_end_turn = "Tap End turn",
 	last_stand = "Last stand",
+	card_strike = "Steel",
+	card_magic = "Flame",
+	card_support = "Light",
+	card_spell = "Arcane",
 }

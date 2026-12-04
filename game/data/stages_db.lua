@@ -21,9 +21,10 @@ M.stages = {
 			commander_hp = 12,
 			spells = spells({ "lightning", 1 }),
 			heroes = {
+				{ id = "golem", hp = 6, skin = "orc_guard" },
 				{ id = "warrior", hp = 5, skin = "goblin_brute" },
-				{ id = "rogue", hp = 4, skin = "goblin_stabber" },
 				{ id = "pyromancer", hp = 4, skin = "goblin_shaman" },
+				{ id = "archer", hp = 4, skin = "skeleton_archer" },
 			},
 		},
 		bot = "easy",

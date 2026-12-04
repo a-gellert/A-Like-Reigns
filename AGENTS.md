@@ -7,20 +7,21 @@
 ## Project facts
 
 - Engine: Defold 1.14, Lua 5.1 (HTML5) / LuaJIT (десктоп), `shared_state = 1`.
-- Target: HTML5 / Poki, затем CrazyGames и P2P (V2). Бандл release ≈ 3,6 МБ, zip ≈ 1,5 МБ.
+- Target: HTML5 / Poki, затем CrazyGames и P2P (V2). Бандл release ≈ 6,2 МБ, zip ≈ 3,6 МБ.
 - Ориентации: виртуальный канвас 720×1280 (портрет) и 1600×900 (ландшафт), letterbox.
 - Языки: en, ru, pt, tr (pt/tr пока копии en с `TODO(owner)`).
 - Зависимости: только Poki SDK 4.1.0. Экраны на чистом `gui.*`, без Druid/defold-event.
 - Документы: `docs/PLAN.md` (порядок работ), `docs/ARCHITECTURE.md`, `docs/VISUAL.md`,
   `docs/BALANCE.md`, `docs/TEST_GUIDE.md`, макет `docs/reference/`.
-- Статус: MVP T01–T13 собран. Арт — процедурные заглушки, звука нет (TODO(owner)).
+- Статус: MVP T01–T13 собран. Арт — процедурные иллюстрации (`tools/gen_placeholders.js`):
+  портреты героев, резные рамки, стол, пергамент, HUD и эффекты; звук — сгенерированные сэмплы.
 
 ## Commands
 
 ```powershell
 powershell -File tools/test.ps1                        # 60 юнит-тестов (core + view + meta)
 powershell -File tools/build.ps1                       # debug → bundle/web
-powershell -File tools/build.ps1 -Variant release      # release ≤ 5 МБ
+powershell -File tools/build.ps1 -Variant release      # release ≤ 7 МБ (детальный арт)
 powershell -File tools/serve.ps1                       # http://127.0.0.1:8080/
 powershell -File tools/smoke.ps1 -Size 720x1280 -Steps "wait:5;shot:boot"
 powershell -File tools/smoke_all.ps1                   # полный smoke, падает на любой ошибке

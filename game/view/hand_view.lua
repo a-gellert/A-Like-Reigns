@@ -19,6 +19,7 @@ local app_state = require("game.app_state")
 local motion = require("game.view.motion")
 local inspect_view = require("game.view.inspect_view")
 local audio = require("game.platform.audio")
+local i18n = require("game.platform.i18n")
 local T = require("game.data.tuning")
 
 -- просмотр: задержка курсора (мышь) и долгое нажатие (тач), с
@@ -35,7 +36,7 @@ local C = {
 	green = vmath.vector4(0.35, 0.85, 0.45, 1),
 	red = vmath.vector4(0.95, 0.30, 0.25, 1),
 	yellow = vmath.vector4(1.0, 0.82, 0.25, 1),
-	dark = vmath.vector4(0.07, 0.06, 0.10, 0.92),
+	cream = vmath.vector4(0.98, 0.93, 0.82, 1),
 	clear = vmath.vector4(0, 0, 0, 0),
 }
 
@@ -60,13 +61,6 @@ local CHIP_ICON = {
 	atk_mod = "ic_ice", draw = "ic_draw", energy = "ic_energy", turn_bonus = "ic_star",
 	next_card_bonus = "ic_fist", strike_bonus = "ic_fist", strip_shield = "ic_break", self_damage = "ic_burn",
 }
-
-local SPELL_ICON = {
-	lightning = "ic_energy", aegis = "ic_shield", battle_cry = "ic_fist", meteor = "ic_fire",
-	light_of_life = "ic_heart", shield_break = "ic_break", mana_surge = "ic_energy",
-}
-
-local CATEGORY_ICON = { strike = "ic_sword", magic = "ic_fire", support = "ic_heart", spell = "ic_star" }
 
 local function new_box(parent, x, y, w, h, color)
 	local n = gui.new_box_node(vmath.vector3(x, y, 0), vmath.vector3(w, h, 0))
@@ -94,20 +88,8 @@ local function new_text(parent, x, y, value, scale, color)
 	return n
 end
 
-local function new_panel(parent, x, y, w, h, color)
-	local n = new_sprite(parent, "ui", "panel", x, y, w, h)
-	gui.set_slice9(n, vmath.vector4(16, 16, 16, 16))
-	gui.set_color(n, color or C.dark)
-	return n
-end
-
 local function show(node, visible)
 	gui.set_visible(node, visible and true or false)
-end
-
-local function main_icon(def)
-	if def.owner_kind == "commander" then return SPELL_ICON[def.id] or "ic_star" end
-	return CATEGORY_ICON[def.category] or "ic_star"
 end
 
 local function chip_icon(op)
@@ -133,18 +115,20 @@ local function build_card(self, hv, state, card, x, y, cw, ch)
 	gui.set_color(halo, C.clear)
 	local frame = new_sprite(root, "ui", "card_" .. tostring(def.category), 0, 0, cw, ch)
 
+	-- рисунок категории + тёмный ореол под цифрой
 	local art = new_box(root, 0, 0, 1, 1, C.clear)
+	local category = tostring(def.category)
+	local art_img = new_sprite(art, "ui", "art_" .. category, 0, 8, cw * 0.80, cw * 0.80)
+	local value_shade = new_sprite(art, "ui", "fx_glow", 0, 8, cw * 0.62, cw * 0.64)
+	gui.set_color(value_shade, vmath.vector4(0.03, 0.02, 0.05, 0.62))
 	local value, _, base, primary_index = rules.card_display_value(state, card)
-	local icon = new_sprite(art, "ui", main_icon(def), 0, 22, cw * 0.54, cw * 0.54)
-	gui.set_color(icon, vmath.vector4(1, 1, 1, 0.92))
-	new_panel(art, 0, 14, 60, 54, vmath.vector4(0.06, 0.05, 0.09, 0.62))
 	local value_color = C.white
 	if value > base then value_color = C.green elseif value < base then value_color = C.red end
-	local value_text = new_text(art, 0, 14, tostring(value), 1.28, value_color)
+	local value_text = new_text(art, 0, 8, tostring(value), 1.52, value_color)
 
-	local cost_x, cost_y = -cw / 2 + 26, ch / 2 - 26
-	local gem = new_sprite(root, "ui", "cost_gem", cost_x, cost_y, 38, 38)
-	new_text(root, cost_x, cost_y, tostring(def.cost), 0.6)
+	local cost_x, cost_y = -cw / 2 + 25, ch / 2 - 25
+	local gem = new_sprite(root, "ui", "cost_gem", cost_x, cost_y, 40, 40)
+	new_text(root, cost_x, cost_y, tostring(def.cost), 0.58)
 
 	local owner_img
 	if card.owner then
@@ -153,23 +137,27 @@ local function build_card(self, hv, state, card, x, y, cw, ch)
 	else
 		owner_img = card.side == "A" and "cmdr_player" or "cmdr_goblin"
 	end
-	new_sprite(root, "ui", "panel", cw / 2 - 28, ch / 2 - 28, 46, 46)
-	new_sprite(root, "heroes", owner_img, cw / 2 - 28, ch / 2 - 28, 40, 40)
+	new_sprite(root, "ui", "portrait_ring", cw / 2 - 27, ch / 2 - 27, 46, 46)
+	local owner = new_sprite(root, "heroes", owner_img, cw / 2 - 27, ch / 2 - 27, 34, 34)
 
-	-- вторичные эффекты: до 3 чипов
-	local chip_index = 0
+	-- вторичные эффекты: до 3 маленьких чипов под цифрой
+	local chips = {}
 	for i, o in ipairs(def.ops) do
-		if chip_index < 3 and i ~= primary_index then
-			local cx = -cw / 2 + 36 + chip_index * 50
-			local cy = -ch / 2 + 34
-			new_panel(root, cx, cy, 46, 32, C.dark)
-			new_sprite(root, "ui", chip_icon(o), cx - 10, cy, 24, 24)
-			local chip_value = o.amount
-			if type(chip_value) == "table" then chip_value = chip_value[card.lvl or 1] or chip_value[1] end
-			if chip_value then new_text(root, cx + 12, cy, tostring(chip_value), 0.42) end
-			chip_index = chip_index + 1
-		end
+		if #chips < 3 and i ~= primary_index then chips[#chips + 1] = o end
 	end
+	for i, o in ipairs(chips) do
+		local cx = (i - (#chips + 1) / 2) * 40
+		local cy = -ch / 2 + 70
+		local chip_bg = new_sprite(root, "ui", "badge_round", cx, cy, 32, 32)
+		gui.set_color(chip_bg, vmath.vector4(1, 1, 1, 0.9))
+		new_sprite(root, "ui", chip_icon(o), cx - 6, cy, 18, 18)
+		local chip_value = o.amount
+		if type(chip_value) == "table" then chip_value = chip_value[card.lvl or 1] or chip_value[1] end
+		if chip_value then new_text(root, cx + 7, cy, tostring(chip_value), 0.34) end
+	end
+
+	-- надпись категории на нижней плашке
+	local name = new_text(root, 0, -ch / 2 + 27, string.upper(i18n.t("card_" .. category)), 0.42, C.cream)
 
 	-- блик: мягкое пятно внутри карты (обрезано по карте), ездит за курсором
 	local clip = new_box(root, 0, 0, cw - 14, ch - 14, C.white)
@@ -185,12 +173,15 @@ local function build_card(self, hv, state, card, x, y, cw, ch)
 	if not playable then
 		gui.set_color(frame, C.dimmed)
 		gui.set_color(gem, C.grey)
-		gui.set_color(icon, vmath.vector4(0.8, 0.8, 0.82, 0.7))
+		gui.set_color(art_img, vmath.vector4(0.7, 0.7, 0.72, 1))
+		gui.set_color(name, vmath.vector4(0.7, 0.68, 0.64, 1))
+		gui.set_color(owner, vmath.vector4(0.7, 0.7, 0.72, 1))
 	end
 
 	return {
 		uid = card.uid, card = card, def = def, root = root, frame = frame, shadow = shadow,
 		halo = halo, art = art, glare = glare, check = check, value_text = value_text,
+		art_img = art_img, name = name, owner = owner,
 		x = x, y = y, cw = cw, ch = ch, playable = playable,
 		glare_a = 0, halo_a = 0, delay = 0,
 	}
@@ -658,7 +649,7 @@ end
 -- ---------------------------------------------------------------- input
 local function in_hand_zone(self, vx, vy)
 	local S = self.bv.S
-	return vy < S.hand.y + S.hand.card_h / 2 + 16
+	return vy < S.hand.y + S.hand.card_h / 2 + 8
 end
 
 local function card_under(hv, vx, vy)

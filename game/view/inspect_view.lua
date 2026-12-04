@@ -21,11 +21,6 @@ local OP_ICON = {
 	strip_shield = "ic_break", atk_mod = "ic_ice", draw = "ic_draw", energy = "ic_energy",
 	turn_bonus = "ic_fist", next_card_bonus = "ic_fist", strike_bonus = "ic_fist",
 }
-local SPELL_ICON = {
-	lightning = "ic_energy", aegis = "ic_shield", battle_cry = "ic_fist", meteor = "ic_fire",
-	light_of_life = "ic_heart", shield_break = "ic_break", mana_surge = "ic_energy",
-}
-local CATEGORY_ICON = { strike = "ic_sword", magic = "ic_fire", support = "ic_heart", spell = "ic_star" }
 local TRIGGER_ICON = { on_turn_end = "ic_hourglass", on_battle_start = "ic_flag", on_damaged = "heart_red" }
 local FLAG_ICON = {
 	armor = "ic_shield", bypass_taunt = "ic_pierce", pierce = "ic_pierce", aura_damage = "ic_fist",
@@ -88,21 +83,19 @@ local function rows_for(def, lvl)
 	return r
 end
 
-local function main_icon(def)
-	if def.owner_kind == "commander" then return SPELL_ICON[def.id] or "ic_star" end
-	return CATEGORY_ICON[def.category] or "ic_star"
-end
-
 -- крупная карта (рисунок без руки): рамка, значок, число, цена, владелец
 local function card_face(parent, def, x, y, w, h, value, owner_img)
 	local root = box(parent, x, y, 1, 1, C.clear)
 	sprite(root, "ui", "card_" .. tostring(def.category), 0, 0, w, h)
-	sprite(root, "ui", main_icon(def), 0, h * 0.08, w * 0.54, w * 0.54)
-	panel(root, 0, h * 0.05, w * 0.34, h * 0.2, vmath.vector4(0.06, 0.05, 0.09, 0.62))
+	sprite(root, "ui", "art_" .. tostring(def.category), 0, h * 0.06, w * 0.80, w * 0.80)
+	panel(root, 0, h * 0.05, w * 0.34, h * 0.2, vmath.vector4(0.06, 0.05, 0.09, 0.5))
 	if value then text(root, 0, h * 0.05, value, w / 150, C.white) end
-	sprite(root, "ui", "cost_gem", -w / 2 + w * 0.16, h / 2 - w * 0.16, w * 0.22, w * 0.22)
-	text(root, -w / 2 + w * 0.16, h / 2 - w * 0.16, def.cost, w / 300)
-	if owner_img then sprite(root, "heroes", owner_img, w / 2 - w * 0.17, h / 2 - w * 0.17, w * 0.24, w * 0.24) end
+	sprite(root, "ui", "cost_gem", -w / 2 + w * 0.15, h / 2 - w * 0.15, w * 0.24, w * 0.24)
+	text(root, -w / 2 + w * 0.15, h / 2 - w * 0.15, def.cost, w / 300)
+	if owner_img then
+		sprite(root, "ui", "portrait_ring", w / 2 - w * 0.16, h / 2 - w * 0.16, w * 0.28, w * 0.28)
+		sprite(root, "heroes", owner_img, w / 2 - w * 0.16, h / 2 - w * 0.16, w * 0.22, w * 0.22)
+	end
 	return root
 end
 

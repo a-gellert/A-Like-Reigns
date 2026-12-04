@@ -3,7 +3,9 @@
 Defold 1.14, HTML5 (Poki), портрет и ландшафт. Основа — GDD MVP. Экраны на чистом `gui.*` без Druid (меньше вес и зависимостей). Порядок работ — `docs/PLAN.md`.
 Правила взяты из базы знаний `JS_Projects/Knowledge`: `skills/defold-dev/SKILL.md`, `knowledge/publishing/poki.md`, `templates/project/AGENTS.md`.
 
-**Статус:** MVP T01–T13 реализован (гайд тестировщика — `docs/TEST_GUIDE.md`). Арт — процедурные заглушки, звук — `TODO(owner)`.
+**Статус:** MVP T01–T13 реализован (гайд тестировщика — `docs/TEST_GUIDE.md`).
+Арт — процедурные иллюстрации (портреты, резные рамки, стол, пергамент, HUD, эффекты),
+звук — сгенерированные сэмплы (`tools/gen_sfx.js`).
 
 ## 1. Принципы
 
@@ -69,7 +71,7 @@ tools/
   test_core.lua          юнит-тесты core/ (бой)
   test_view.lua          юнит-тесты layout/i18n/save/UI-адаптива
   test_meta.lua          юнит-тесты драфта/кампании/сохранения + все этапы бот-против-бота
-  gen_placeholders.js    процедурные заглушки → assets/gen, атласы, контактный лист
+  gen_placeholders.js    процедурные иллюстрации → assets/gen, атласы 1024², контактный лист
   build.ps1, serve.ps1, smoke.ps1, smoke_all.ps1, web_smoke.js, patch_bundle.js, package.ps1
 
 docs/
@@ -248,7 +250,7 @@ boot → battle(FTUE, бой 1) → result → hub → draft → battle → resu
 - `tools/test_core.lua` (LuaJIT, без движка): конвейер урона, Провокация, сжигание карт, Ярость,
   перетасовка сброса, лимиты руки, Mulligan, детерминизм (один seed → одинаковый checksum),
   `revive`, `card_display_value`. `tools/test_view.lua` — layout/i18n/save. `tools/test_meta.lua` —
-  драфт/кампания/сохранение и все этапы 1–10 бот-против-бота. Суммарно 50 тестов.
+  драфт/кампания/сохранение и все этапы 1–10 бот-против-бота. Суммарно 60 тестов.
 - `tools/sim.lua`: 10 000 боёв бот против бота. Выдаёт винрейт по героям и парам, среднее число
   ходов (цель — финал за 60–90 с), долю боёв, где все герои погибли. Это основной инструмент баланса.
 - Smoke (headless): `tools/smoke_all.ps1` — портрет/ландшафт/телефон, drag → конец хода → бот,

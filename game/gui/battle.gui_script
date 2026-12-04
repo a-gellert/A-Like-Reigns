@@ -102,7 +102,7 @@ local function rebuild(self)
 	self.L = L
 	board_view.build(self, L, app_state.match)
 	hand_view.build(self, L, app_state.match)
-	settings_view.build(self, self.bv.root, L, self.bv.S.menu, "battle")
+	settings_view.build(self, self.bv.root, L, self.bv.S.menu, "battle", self.bv.S.sound)
 	hand_view.update_buttons(self)
 	tutorial_view.update(self, 0)
 	drive(self)

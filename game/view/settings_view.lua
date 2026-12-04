@@ -43,11 +43,21 @@ local function text(parent, x, y, value, scale)
 	return n
 end
 
-function M.build(self, root, L, pos, screen_id)
+function M.build(self, root, L, pos, screen_id, sound_pos)
 	local sv = { root = root, L = L, screen = screen_id, open = false, t = 0 }
-	sv.gear = sprite(root, "ui", "ic_gear", pos.x, pos.y, pos.w or 64, pos.h or 64)
+	local gw, gh = pos.w or 64, pos.h or 64
+	sv.gear = sprite(root, "ui", "btn_stone", pos.x, pos.y, gw, gh)
+	sv.gear_icon = sprite(root, "ui", "ic_gear", pos.x, pos.y, gw * 0.56, gh * 0.56)
 	sv.gear_s = motion.preset("ui", 1)
 	sv.gear_kick = motion.preset("kick_s", 0)
+	if sound_pos then
+		local sw, sh = sound_pos.w or 64, sound_pos.h or 64
+		sv.sound = sprite(root, "ui", "btn_stone", sound_pos.x, sound_pos.y, sw, sh)
+		local st = settings.get(app_state.progress)
+		sv.sound_icon = sprite(root, "ui", st.sound and "ic_sound_on" or "ic_sound_off", sound_pos.x, sound_pos.y, sw * 0.56, sh * 0.56)
+		sv.sound_s = motion.preset("ui", 1)
+		sv.sound_kick = motion.preset("kick_s", 0)
+	end
 	self.sv = sv
 	return sv
 end
@@ -67,10 +77,17 @@ local function close(self)
 	if self.on_menu_closed then self.on_menu_closed(self) end
 end
 
+local function refresh_sound(sv)
+	if not sv.sound_icon then return end
+	local s = settings.get(app_state.progress)
+	gui.play_flipbook(sv.sound_icon, s.sound and "ic_sound_on" or "ic_sound_off")
+end
+
 local function refresh_icons(sv)
 	local s = settings.get(app_state.progress)
 	gui.play_flipbook(sv.btn.sound.icon, s.sound and "ic_sound_on" or "ic_sound_off")
 	gui.play_flipbook(sv.btn.motion.icon, s.motion and "ic_motion" or "ic_motion_off")
+	refresh_sound(sv)
 	gui.set_text(sv.lang_text, string.upper(s.lang or require("game.platform.i18n").get_language()))
 	gui.set_color(sv.btn.reset.icon, sv.reset_armed and C.danger or C.white)
 end
@@ -123,6 +140,16 @@ function M.on_input(self, action_id, action)
 			open(self)
 			return true
 		end
+		if action.pressed and sv.sound and hit(sv.sound, action) then
+			local p = app_state.progress
+			local s = settings.get(p)
+			s.sound = not s.sound
+			settings.apply(p); save()
+			refresh_sound(sv)
+			motion.kick(sv.sound_kick, -0.12 * 22)
+			audio.play("click")
+			return true
+		end
 		return false
 	end
 	if not action.pressed then return true end
@@ -167,8 +194,16 @@ function M.update(self, dt)
 	if not sv or not sv.gear then return end
 	sv.t = sv.t + dt
 	local s = motion.step(sv.gear_s, sv.open and 1.1 or 1, dt) + motion.step(sv.gear_kick, 0, dt)
+	local rot = sv.open and (sv.t * 40 % 360) or 0
 	gui.set_scale(sv.gear, vmath.vector3(s, s, 1))
-	gui.set_rotation(sv.gear, vmath.vector3(0, 0, sv.open and (sv.t * 40 % 360) or 0))
+	if sv.gear_icon then gui.set_scale(sv.gear_icon, vmath.vector3(s, s, 1)) end
+	gui.set_rotation(sv.gear, vmath.vector3(0, 0, rot))
+	if sv.gear_icon then gui.set_rotation(sv.gear_icon, vmath.vector3(0, 0, rot)) end
+	if sv.sound then
+		local ss = motion.step(sv.sound_s, 1, dt) + motion.step(sv.sound_kick, 0, dt)
+		gui.set_scale(sv.sound, vmath.vector3(ss, ss, 1))
+		if sv.sound_icon then gui.set_scale(sv.sound_icon, vmath.vector3(ss, ss, 1)) end
+	end
 	if sv.reset_armed then
 		sv.reset_t = (sv.reset_t or 0) + dt
 		if sv.reset_t > 2.5 then

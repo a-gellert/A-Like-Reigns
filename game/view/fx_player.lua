@@ -71,15 +71,25 @@ end
 local function float_text(self, x, y, text, color, token, delay, size)
 	local function spawn()
 		if not alive(self, token) then return end
-		local s = 1.0 + math.min(size or 0, 12) * 0.07
+		local s = 1.15 + math.min(size or 0, 12) * 0.09
+		-- тёмная подложка-контур: цифра читается на любом фоне
+		local shadow = new_text(self.bv.root, x + 3, y - 4, text, s * 1.02, vmath.vector4(0.06, 0.02, 0.02, 0.85))
 		local n = new_text(self.bv.root, x, y, text, s, color)
+		gui.set_scale(shadow, vmath.vector3(s * 0.3, s * 0.3, 1))
 		gui.set_scale(n, vmath.vector3(s * 0.3, s * 0.3, 1))
+		gui.animate(shadow, "scale", vmath.vector3(s * 1.02, s * 1.02, 1), gui.EASING_OUTBACK, 0.22)
 		gui.animate(n, "scale", vmath.vector3(s, s, 1), gui.EASING_OUTBACK, 0.22)
-		gui.set_rotation(n, vmath.vector3(0, 0, (math.random() * 2 - 1) * 8))
+		local rot = (math.random() * 2 - 1) * 8
+		gui.set_rotation(shadow, vmath.vector3(0, 0, rot))
+		gui.set_rotation(n, vmath.vector3(0, 0, rot))
+		gui.animate(shadow, "position.y", y + 64 - 4, gui.EASING_OUTQUAD, TIMING.float, delay or 0)
 		gui.animate(n, "position.y", y + 64, gui.EASING_OUTQUAD, TIMING.float, delay or 0)
+		gui.animate(shadow, "color.w", 0, gui.EASING_INQUAD, TIMING.float, (delay or 0) + 0.15)
 		gui.animate(n, "color.w", 0, gui.EASING_INQUAD, TIMING.float, (delay or 0) + 0.15)
 		timer.delay(TIMING.float + (delay or 0) + 0.05, false, function()
-			if alive(self, token) and n then gui.delete_node(n) end
+			if not alive(self, token) then return end
+			if n then gui.delete_node(n) end
+			if shadow then gui.delete_node(shadow) end
 		end)
 	end
 	if delay and delay > 0 then
@@ -138,14 +148,29 @@ local function sparks(self, x, y, n, color, token)
 	end
 end
 
-local function projectile(self, from_x, from_y, to_x, to_y, image, color, token)
+local function projectile(self, from_x, from_y, to_x, to_y, image, color, token, w, h, burst)
 	if not alive(self, token) then return end
-	local n = new_sprite(self.bv.root, "ui", image, from_x, from_y, 42, 42)
-	gui.set_color(n, color)
+	local n = new_sprite(self.bv.root, "ui", image, from_x, from_y, w or 42, h or 42)
+	gui.set_color(n, color or C.white)
+	if image == "fx_comet" then
+		gui.set_rotation(n, vmath.vector3(0, 0, math.deg(math.atan2(to_y - from_y, to_x - from_x))))
+		gui.set_scale(n, vmath.vector3(0.7, 0.7, 1))
+		gui.animate(n, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTQUAD, 0.12)
+	end
 	gui.animate(n, "position", vmath.vector3(to_x, to_y, 0), gui.EASING_INQUAD, TIMING.projectile)
 	timer.delay(TIMING.projectile, false, function()
 		if not alive(self, token) then return end
-		ring_at(self, to_x, to_y, color, token)
+		ring_at(self, to_x, to_y, color or C.white, token)
+		-- вспышка-звезда в точке попадания
+		local b = new_sprite(self.bv.root, "ui", burst or "fx_burst_blue", to_x, to_y, 70, 70)
+		gui.set_color(b, color or C.white)
+		gui.set_scale(b, vmath.vector3(0.4, 0.4, 1))
+		gui.animate(b, "scale", vmath.vector3(1.45, 1.45, 1), gui.EASING_OUTQUAD, 0.22)
+		gui.animate(b, "color.w", 0, gui.EASING_INQUAD, 0.26, 0.06)
+		sparks(self, to_x, to_y, 7, color or C.yellow, token)
+		timer.delay(0.42, false, function()
+			if alive(self, token) and b then gui.delete_node(b) end
+		end)
 		if n then gui.delete_node(n) end
 	end)
 end
@@ -218,7 +243,7 @@ function H.PLAY(self, e, token)
 		if owner then flash(self, owner.portrait, token) end
 		if target and owner then
 			projectile(self, owner.center.x, owner.center.y, target.center.x, target.center.y,
-				"fx_ring", C.purple, token)
+				"fx_orb", C.purple, token, 64, 64, "fx_burst_blue")
 		end
 		return TIMING.play.spell
 	end
@@ -234,8 +259,9 @@ function H.PLAY(self, e, token)
 	end
 
 	if target and owner then
-		-- магия: снаряд, владелец только подпрыгивает
-		projectile(self, owner.center.x, owner.center.y, target.center.x, target.center.y, "fx_spark", C.yellow, token)
+		-- магия: огненный снаряд, владелец только подпрыгивает
+		projectile(self, owner.center.x, owner.center.y, target.center.x, target.center.y,
+			"fx_comet", C.white, token, 112, 56, "fx_burst")
 		gui.animate(owner.group, "position.y", owner.center.y + 10, gui.EASING_OUTQUAD, 0.1)
 		gui.animate(owner.group, "position.y", owner.center.y, gui.EASING_INQUAD, 0.12, 0.1)
 		return TIMING.play.magic
@@ -271,6 +297,22 @@ function H.DAMAGE(self, e, token)
 	end
 	if not blocked and e.kind ~= "poison" then
 		sparks(self, u.center.x, u.center.y, big and 9 or 5, big and C.yellow or C.white, token)
+		-- вспышка удара и белый росчерк
+		local burst = new_sprite(self.bv.root, "ui", "fx_burst", u.center.x, u.center.y, big and 120 or 90, big and 120 or 90)
+		gui.set_color(burst, vmath.vector4(1, 1, 1, 0.95))
+		gui.set_scale(burst, vmath.vector3(0.45, 0.45, 1))
+		gui.animate(burst, "scale", vmath.vector3(1.2, 1.2, 1), gui.EASING_OUTQUAD, 0.2)
+		gui.animate(burst, "color.w", 0, gui.EASING_INQUAD, 0.24, 0.04)
+		local slash = new_sprite(self.bv.root, "ui", "fx_slash", u.center.x, u.center.y, big and 160 or 130, big and 160 or 130)
+		gui.set_rotation(slash, vmath.vector3(0, 0, (math.random() * 2 - 1) * 70))
+		gui.set_scale(slash, vmath.vector3(0.5, 0.5, 1))
+		gui.animate(slash, "scale", vmath.vector3(1.25, 1.25, 1), gui.EASING_OUTQUAD, 0.16)
+		gui.animate(slash, "color.w", 0, gui.EASING_INQUAD, 0.2, 0.05)
+		timer.delay(0.3, false, function()
+			if not alive(self, token) then return end
+			if burst then gui.delete_node(burst) end
+			if slash then gui.delete_node(slash) end
+		end)
 	end
 	if u.heart then
 		gui.set_scale(u.heart, vmath.vector3(1, 1, 1))
@@ -278,7 +320,8 @@ function H.DAMAGE(self, e, token)
 		gui.animate(u.heart, "scale", vmath.vector3(1, 1, 1), gui.EASING_INQUAD, 0.12, 0.08)
 	end
 	if u.portrait then flash(self, u.portrait, token) end
-	float_text(self, hx, hy + 40, "-" .. tostring(amount), C.red, token, (e.absorbed or 0) > 0 and 0.08 or 0, amount)
+	local txt = "-" .. tostring(amount) .. ((lethal or amount >= 3) and "!" or "")
+	float_text(self, hx, hy + 40, txt, C.red, token, (e.absorbed or 0) > 0 and 0.08 or 0, amount)
 	-- «стоп-кадр»: после сильного удара очередь на миг замирает — удар успевает «дойти»
 	return TIMING.damage + (big and 0.1 or 0)
 end
@@ -384,7 +427,7 @@ function H.DRAW(self, e, token)
 		return TIMING.draw * 0.5
 	end
 	local eh = bv.enemy_hand
-	local n = new_sprite(bv.root, "ui", "card_back", d.x, d.y, 34, 48)
+	local n = new_sprite(bv.root, "ui", "card_back_enemy", d.x, d.y, 34, 48)
 	if eh then
 		gui.set_position(n, vmath.vector3(eh.x, eh.y - 120, 0))
 		gui.animate(n, "position", vmath.vector3(eh.x, eh.y, 0), gui.EASING_OUTQUAD, TIMING.draw)
