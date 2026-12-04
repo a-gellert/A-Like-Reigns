@@ -36,9 +36,9 @@ $null = Invoke-Smoke "portrait 720x1280: drag -> end turn -> bot" @(
     "--steps=wait:6;shot:p_boot;drag:175,1030,100,320;wait:1;shot:p_hit;click:630,740;wait:4;shot:p_bot"
 )
 
-$null = Invoke-Smoke "landscape 1600x900: load -> end turn -> bot" @(
+$null = Invoke-Smoke "landscape 1600x900: drag -> end turn -> bot" @(
     "--size=1600x900",
-    "--steps=wait:6;shot:l_boot;click:1490,800;wait:4;shot:l_bot"
+    "--steps=wait:6;shot:l_boot;drag:616,775,530,260;wait:1;shot:l_hit;click:1490,800;wait:4;shot:l_bot"
 )
 
 $null = Invoke-Smoke "phone 390x844: load" @(

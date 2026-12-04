@@ -119,7 +119,7 @@ local function landscape_slots()
 		discard = { x = 390, y = 160 },
 		enemy_hand = { x = 1330, y = 820 },
 		enemy_shield = { x = 1490, y = 650 },
-		hand = { x = 800, y = 95, card_w = 170, card_h = 235, span = 620 },
+		hand = { x = 800, y = 125, card_w = 170, card_h = 235, span = 620 },
 		mulligan = { x = 1330, y = 100, w = 120, h = 120 },
 		end_turn = { x = 1490, y = 100, r = 75 },
 		menu = { x = 1290, y = 860, w = 70, h = 70 },

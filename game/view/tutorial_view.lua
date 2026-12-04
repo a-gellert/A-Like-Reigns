@@ -83,6 +83,7 @@ end
 -- Возвращает "drag"|"end"|nil и цель (uid/позиция).
 local function current_hint(self, state, stage)
 	if not stage or not stage.ftue then return nil end
+	if app_state.progress and app_state.progress.ftue_done then return nil end
 	if self.hv and (self.hv.selected or self.hv.mode) then return nil end
 	if state.turn ~= 1 or state.active ~= "A" or state.phase == "over" then return nil end
 	local side = state.sides.A
