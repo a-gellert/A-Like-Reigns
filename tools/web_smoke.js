@@ -276,6 +276,10 @@ srv.listen(PORT, '127.0.0.1', async () => {
       } else if (cmd === 'hide') console.log('visibility:', await setHidden(true));
       else if (cmd === 'show') console.log('visibility:', await setHidden(false));
       else if (cmd === 'js') console.log(`js ${arg} =>`, JSON.stringify(await evalJs(arg)));
+      else if (cmd === 'size') {
+        await cdp('Emulation.setDeviceMetricsOverride', { width: n[0], height: n[1], deviceScaleFactor: 1, mobile: false });
+        await sleep(350);
+      }
       else console.error('unknown step', step);
     }
   }
