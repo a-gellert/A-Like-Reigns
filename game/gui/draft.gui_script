@@ -10,6 +10,8 @@ local poki = require("game.platform.poki")
 local beacon = require("game.platform.beacon")
 local stages_db = require("game.data.stages_db")
 local motion = require("game.view.motion")
+local audio = require("game.platform.audio")
+local settings_view = require("game.view.settings_view")
 
 local C = {
 	white = vmath.vector4(1, 1, 1, 1),
@@ -185,6 +187,7 @@ local function rebuild(self)
 	local bv = self.bv
 	local L = layout.compute(window.get_size())
 	local old = bv and bv.root
+	settings_view.reset(self)
 	if old then gui.delete_node(old) end
 	bv = { root = box(nil, L.ox, L.oy, L.vw, L.vh, C.white), L = L }
 	gui.set_pivot(bv.root, gui.PIVOT_SW)
@@ -258,6 +261,8 @@ local function rebuild(self)
 	self.icon_to_battle = sprite(bv.root, "ui", "ic_swords", G.to_battle.x, G.to_battle.y, 60, 60)
 
 	update_card_marks(self)
+	settings_view.build(self, bv.root, L,
+		L.orientation == "portrait" and { x = 680, y = 1250, w = 60, h = 60 } or { x = 1550, y = 862, w = 60, h = 60 }, "draft")
 	send_beacon(self)
 end
 
@@ -287,6 +292,7 @@ end
 -- Карточки драфта живут как карты в руке: наклон к курсору, подъём, встряска на выбор.
 function update(self, dt)
 	if not self.bv or not self.cards then return end
+	settings_view.update(self, dt)
 	self.t = (self.t or 0) + dt
 	local p = self.pointer
 	for _, c in pairs(self.cards) do
@@ -365,15 +371,20 @@ function on_input(self, action_id, action)
 		if action.pressed or action_id == nil then self.pointer.live = true end
 		if action.released then self.pointer.live = false end
 	end
+	if settings_view.on_input(self, action_id, action) then return true end
 	if app_state.paused or not action.pressed then return true end
 
 	if self.btn_to_battle and gui.pick_node(self.btn_to_battle, action.x, action.y) then
 		if #self.selected == 4 then
+			audio.play("click")
 			msg.post("#main", "draft_done", { heroes = self.selected, golden_slot = self.golden_slot })
+		else
+			audio.play("deny")
 		end
 		return true
 	end
 	if self.btn_refresh and gui.pick_node(self.btn_refresh, action.x, action.y) then
+		audio.play("click")
 		poki.rewarded_break(function(ok)
 			if not ok then return end
 			self.seed_extra = self.seed_extra + 1
@@ -387,6 +398,7 @@ function on_input(self, action_id, action)
 		return true
 	end
 	if self.btn_golden and gui.pick_node(self.btn_golden, action.x, action.y) then
+		audio.play("click")
 		poki.rewarded_break(function(ok)
 			if ok then self.await_golden = true end
 		end)
@@ -410,12 +422,15 @@ function on_input(self, action_id, action)
 				if self.golden_slot == idx then self.golden_slot = nil end
 				if self.golden_slot and self.golden_slot > idx then self.golden_slot = self.golden_slot - 1 end
 				motion.juice(c.body, 0.04, 3, -1)
+				audio.play("place")
 			elseif #self.selected < 4 then
 				self.selected[#self.selected + 1] = id
 				self.just_added = #self.selected
 				motion.juice(c.body, 0.07, 4, 1)
+				audio.play("pick", { ladder = true })
 			else
 				motion.juice(c.body, 0.02, 7, 1) -- отряд полон
+				audio.play("deny")
 				return true
 			end
 			-- перестраиваем полосу отряда, карточки сохраняют своё движение

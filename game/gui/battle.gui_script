@@ -5,6 +5,8 @@ local hand_view = require("game.view.hand_view")
 local fx_player = require("game.view.fx_player")
 local result_view = require("game.view.result_view")
 local tutorial_view = require("game.view.tutorial_view")
+local settings_view = require("game.view.settings_view")
+local inspect_view = require("game.view.inspect_view")
 local bot = require("game.ai.bot")
 local match = require("game.core.match")
 local app_state = require("game.app_state")
@@ -18,6 +20,7 @@ local function reset_match_state(self)
 		self.stage_no = app_state.stage_no
 		self.poki_started = false
 		self.second_wind_used = false
+		self.fury_announced = false
 		self.brain_a = bot.new_brain((app_state.seed or 1) + 7, "normal")
 		self.brain_b = bot.new_brain((app_state.seed or 1) + 99,
 			(app_state.stage and app_state.stage.bot) or "normal")
@@ -92,11 +95,14 @@ local function rebuild(self)
 	fx_player.cancel(self)
 	result_view.clear(self)
 	tutorial_view.clear(self)
+	inspect_view.hide(self)
+	settings_view.reset(self)
 	reset_match_state(self)
 	local L = layout.compute(window.get_size())
 	self.L = L
 	board_view.build(self, L, app_state.match)
 	hand_view.build(self, L, app_state.match)
+	settings_view.build(self, self.bv.root, L, self.bv.S.menu, "battle")
 	hand_view.update_buttons(self)
 	tutorial_view.update(self, 0)
 	drive(self)
@@ -121,6 +127,8 @@ function init(self)
 		beacon.battle(script, app_state.match)
 		drive(script)
 	end
+	-- меню закрыто — бой продолжается (бот доходит свой ход)
+	self.on_menu_closed = function(script) drive(script) end
 	if app_state.match then rebuild(self) end
 end
 
@@ -128,9 +136,11 @@ function update(self, dt)
 	hand_view.update(self, dt)
 	board_view.update(self, dt, app_state.match)
 	tutorial_view.update(self, dt)
+	settings_view.update(self, dt)
 end
 
 function on_input(self, action_id, action)
+	if settings_view.on_input(self, action_id, action) then return true end
 	if app_state.paused then return true end
 	if self.result then return result_view.on_input(self, action_id, action) end
 	if action.pressed and not self.poki_started then
@@ -151,6 +161,10 @@ function on_message(self, message_id, message, sender)
 	elseif message_id == hash("poki_pause") then
 		self.input_locked = true
 		hand_view.update_buttons(self)
+	elseif message_id == hash("focus_resume") then
+		-- вкладка снова видна: если бой уже шёл — снова gameplay_start, бот продолжает
+		if self.poki_started and not self.result then msg.post("#main", "gameplay_start") end
+		if self.bv then drive(self) end
 	end
 end
 

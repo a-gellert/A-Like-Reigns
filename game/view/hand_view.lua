@@ -17,7 +17,14 @@ local match = require("game.core.match")
 local board_view = require("game.view.board_view")
 local app_state = require("game.app_state")
 local motion = require("game.view.motion")
+local inspect_view = require("game.view.inspect_view")
+local audio = require("game.platform.audio")
 local T = require("game.data.tuning")
+
+-- просмотр: задержка курсора (мышь) и долгое нажатие (тач), с
+local INSPECT_HOVER = 0.6
+local INSPECT_HOLD = 0.45
+local BUTTON_DEBOUNCE = 0.15
 
 local M = {}
 
@@ -488,6 +495,7 @@ local function select_card(self, c)
 	hv.mode = nil
 	hv.mulligan = nil
 	juice(c, 0.06, 3, (hv.pointer and hv.pointer.x or c.x) < c.x and -1 or 1)
+	audio.play("pick")
 	if c.card.owner then
 		board_view.raise_slot(self, "A" .. tostring(c.card.owner), 20)
 	else
@@ -553,6 +561,8 @@ function M.end_turn(self)
 	local ok, events = match.apply(state, { t = "END_TURN", side = "A" })
 	if not ok then return false end
 	board_view.kick_button(self, "end_turn")
+	audio.play("click")
+	inspect_view.hide(self)
 	cancel(self)
 	after_command(self, events)
 	return true, events
@@ -580,6 +590,9 @@ function M.play_card(self, card_uid, target)
 		motion.set_mode(c.body, true)
 		juice(c, -0.08, 0)
 	end
+	audio.play("play")
+	audio.reset_ladder()
+	inspect_view.hide(self)
 	cancel(self)
 	after_command(self, events)
 	return true, events
@@ -590,6 +603,7 @@ local function toggle_mulligan(self)
 	local state = app_state.match
 	if not state then return end
 	board_view.kick_button(self, "mulligan")
+	audio.play("click")
 	if hv.mode ~= "mulligan" then
 		local side = state.sides.A
 		if side.mulligan_used or side.cards_played > 0 or side.energy < T.mulligan_cost then return end
@@ -629,12 +643,14 @@ local function toggle_mulligan_pick(self, card)
 	if uids[card.uid] then
 		uids[card.uid] = nil
 		juice(c, 0.04, 2)
+		audio.play("place")
 	else
 		local count = 0
 		for _ in pairs(uids) do count = count + 1 end
-		if count >= T.mulligan_max then juice(c, 0.02, 6, 1); return end
+		if count >= T.mulligan_max then juice(c, 0.02, 6, 1); audio.play("deny"); return end
 		uids[card.uid] = true
 		juice(c, 0.07, 3)
+		audio.play("pick")
 	end
 	M.refresh(self)
 end
@@ -693,14 +709,25 @@ function M.on_input(self, action_id, action)
 	local can_act = my_turn(self, state)
 
 	if action.pressed then
+		-- долгое нажатие на карту или героя откроет просмотр (работает и в ход врага)
+		local pc = card_under(hv, vx, vy)
+		local pu = (not pc) and board_view.slot_at(self, vx, vy) or nil
+		hv.press = { t = hv.t or 0, x = vx, y = vy, uid = pc and pc.uid, slot = pu and pu.key }
+		inspect_view.hide(self)
 		if not can_act then return true end
 
+		-- защита от двойного нажатия кнопок
+		local function debounced()
+			if hv.btn_t and (hv.t or 0) - hv.btn_t < BUTTON_DEBOUNCE then return true end
+			hv.btn_t = hv.t or 0
+			return false
+		end
 		if board_view.button_hit(self, "end_turn", action.x, action.y) then
-			M.end_turn(self)
+			if not debounced() then M.end_turn(self) end
 			return true
 		end
 		if board_view.button_hit(self, "mulligan", action.x, action.y) then
-			toggle_mulligan(self)
+			if not debounced() then toggle_mulligan(self) end
 			return true
 		end
 
@@ -719,6 +746,7 @@ function M.on_input(self, action_id, action)
 			end
 			if not commands.card_playable(state, hit.card) then
 				juice(hit, 0.02, 7, 1) -- «нельзя»: покачивание
+				audio.play("deny")
 				return true
 			end
 			if hv.selected and hv.selected ~= hit.uid then cancel(self) end
@@ -743,11 +771,20 @@ function M.on_input(self, action_id, action)
 	end
 
 	if action.released then
+		local inspected = self.iv ~= nil
+		hv.press = nil
+		inspect_view.hide(self)
 		local held = hv.held
-		if not held then return false end
+		if not held then return inspected end
 		local card = held.card
 		local def = cards.get(card.def)
 		local c = hv.cards[held.uid]
+
+		if inspected and not held.moved then
+			-- это был просмотр (долгое нажатие), а не выбор карты
+			cancel(self)
+			return true
+		end
 
 		if held.moved then
 			local u = board_view.slot_at(self, vx, vy)
@@ -763,6 +800,7 @@ function M.on_input(self, action_id, action)
 			else
 				cancel(self)
 				juice(c, 0.03, 5, (c and c.body.vx or 0) > 0 and -1 or 1) -- вернулась в руку с покачиванием
+				audio.play("place")
 			end
 		else
 			-- короткий тап: карта выбрана, ждём тап по цели
@@ -776,6 +814,13 @@ function M.on_input(self, action_id, action)
 	end
 
 	-- движение
+	if hv.press then
+		local mx, my = vx - hv.press.x, vy - hv.press.y
+		if mx * mx + my * my > 144 then
+			hv.press = nil -- палец поехал: это перетаскивание, не просмотр
+			inspect_view.hide(self)
+		end
+	end
 	local held = hv.held
 	if held then
 		local dx, dy = vx - held.start_x, vy - held.start_y
@@ -828,9 +873,52 @@ function M.update(self, dt)
 	end
 	if hover ~= hv.hover_uid then
 		local c = hover and hv.cards[hover]
-		if c then juice(c, 0.035, 2.5, (p.x < c.body.x.x) and 1 or -1) end
+		if c then
+			juice(c, 0.035, 2.5, (p.x < c.body.x.x) and 1 or -1)
+			if not (p and p.down) then audio.play("hover", { gain = 0.7 }) end
+		end
 		hv.hover_uid = hover
 		restack(hv)
+	end
+
+	-- просмотр: долгое нажатие (тач/мышь) или задержка курсора (мышь) над картой/героем
+	if state and bv then
+		local want = nil
+		local press = hv.press
+		if press and p and p.down and (hv.t - press.t) > INSPECT_HOLD and not (hv.held and hv.held.moved) then
+			want = press.uid and ("card" .. press.uid) or (press.slot and ("unit" .. press.slot))
+		elseif p and p.live and not p.down and not dragging and not hv.selected and not hv.aiming then
+			local key = hover and ("card" .. hover) or nil
+			if not key then
+				local u = board_view.slot_at(self, p.x, p.y)
+				if u and u.index > 0 then
+					local h = state.sides[u.side].heroes[u.index]
+					if h and h.alive then key = "unit" .. u.key end
+				end
+			end
+			if key ~= hv.look_key or math.abs(p.x - (hv.look_x or 0)) > 8 or math.abs(p.y - (hv.look_y or 0)) > 8 then
+				hv.look_key, hv.look_t, hv.look_x, hv.look_y = key, 0, p.x, p.y
+			else
+				hv.look_t = (hv.look_t or 0) + dt
+			end
+			if key and hv.look_t > INSPECT_HOVER then want = key end
+		end
+		if want then
+			if want:sub(1, 4) == "card" then
+				local uid = tonumber(want:sub(5))
+				local c = hv.cards[uid]
+				if c and state.cards[uid] then
+					local v = rules.card_display_value(state, state.cards[uid])
+					inspect_view.show_card(self, state, state.cards[uid], v, c.y)
+				end
+			else
+				local key = want:sub(5)
+				local u = bv.slots[key]
+				if u and u.index > 0 then inspect_view.show_unit(self, state, u.side, u.index, u.center.y) end
+			end
+		elseif self.iv and not (press and p and p.down) then
+			inspect_view.hide(self)
+		end
 	end
 	local hover_i = nil
 	for i = 1, #hv.order do if hv.order[i] == hover then hover_i = i end end

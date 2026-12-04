@@ -7,6 +7,19 @@ local util = require("game.core.util")
 local checksum = require("game.core.checksum")
 local bot = require("game.ai.bot")
 local T = require("game.data.tuning")
+-- Тесты механик не зависят от чисел баланса: значения берём из данных.
+local HDB = require("game.data.heroes_db").heroes
+local function HP(id) return HDB[id].hp end
+local function AMT(card_id, op_index)
+	for _, h in pairs(HDB) do
+		for _, c in ipairs(h.cards) do
+			if c.id == card_id then return c.ops[op_index or 1].amount end
+		end
+	end
+end
+local FIRST_ENERGY = T.first_turn_energy or T.energy
+local FURY_TURN = 2 * T.fury_start_round - 1 -- первый ход стороны A с Яростью
+local function rules_fury(s) return require("game.core.rules").fury(s) end
 
 local passed, failed = 0, 0
 local function test(name, fn)
@@ -70,13 +83,13 @@ local function end_turn(state) assert(match.apply(state, { t = "END_TURN", side 
 local BASIC_B = { "warrior", "pyromancer", "priestess", "bard" }
 
 ------------------------------------------------------------------ старт боя
-test("старт: 4 карты, второму +5 Щита, 4 энергии, первый ход без добора", function()
+test("старт: 4 карты, второму Щит, энергия первого хода, без добора", function()
 	local s = new_match({ "paladin", "warrior", "pyromancer", "priestess" }, BASIC_B)
-	eq(#s.sides.A.hand, 4)
-	eq(#s.sides.B.hand, 4)
-	eq(cmdr(s, "B").shield, 5)
+	eq(#s.sides.A.hand, T.start_hand)
+	eq(#s.sides.B.hand, T.start_hand)
+	eq(cmdr(s, "B").shield, T.second_player_shield)
 	eq(cmdr(s, "A").shield, 0)
-	eq(s.sides.A.energy, 4)
+	eq(s.sides.A.energy, FIRST_ENERGY)
 	eq(#s.sides.A.deck + #s.sides.A.hand, 11, "колода 8 + 3")
 end)
 
@@ -88,7 +101,7 @@ end)
 test("второй ход: добор 2, Бард +1", function()
 	local s = new_match({ "paladin", "warrior", "pyromancer", "priestess" }, BASIC_B)
 	end_turn(s)
-	eq(#s.sides.B.hand, 4, "первый ход B без добора")
+	eq(#s.sides.B.hand, T.start_hand, "первый ход B без добора")
 	end_turn(s)
 	eq(#s.sides.A.hand, 6 > T.hand_max and T.hand_max or 6, "A: 4 + 2, не больше 5")
 	local s2 = new_match({ "paladin", "warrior", "pyromancer", "priestess" }, { "bard", "warrior", "rogue", "golem" })
@@ -105,13 +118,14 @@ test("Голем: броня до Щита (3 → 2, Щит 2 поглощает
 	hero(s, "B", 1).shield = 2
 	play(s, "A", "warrior_1", R("B", 1))
 	eq(hero(s, "B", 1).shield, 0)
-	eq(hero(s, "B", 1).hp, 11)
+	eq(hero(s, "B", 1).hp, HP("golem"))
 end)
 
-test("Голем: урон 1 не опускается ниже 1", function()
+test("Голем: удар слабее порога брони проходит полностью", function()
 	local s = new_match({ "bard", "rogue", "pyromancer", "warrior" }, { "golem", "warrior", "priestess", "bard" })
+	truthy(AMT("bard_1") < T.armor_threshold, "тест рассчитан на слабый удар")
 	play(s, "A", "bard_1", R("B", 1))
-	eq(hero(s, "B", 1).hp, 10)
+	eq(hero(s, "B", 1).hp, HP("golem") - AMT("bard_1"))
 end)
 
 test("Лучник пробивает Щит", function()
@@ -119,7 +133,7 @@ test("Лучник пробивает Щит", function()
 	hero(s, "B", 1).shield = 5
 	play(s, "A", "archer_1", R("B", 1))
 	eq(hero(s, "B", 1).shield, 5)
-	eq(hero(s, "B", 1).hp, 6)
+	eq(hero(s, "B", 1).hp, HP("warrior") - AMT("archer_1"))
 end)
 
 test("Знаменосец: +1 ко всем картам стороны", function()
@@ -135,8 +149,8 @@ test("Разбойник: <50% HP → 6 урона", function()
 	play(s, "A", "rogue_2", R("B", 1))
 	eq(hero(s, "B", 1).alive, false)
 	local s2 = new_match({ "rogue", "warrior", "pyromancer", "bard" }, { "golem", "warrior", "priestess", "bard" })
-	play(s2, "A", "rogue_2", R("B", 1)) -- 11/11 → 4, броня −1 → 3
-	eq(hero(s2, "B", 1).hp, 8)
+	play(s2, "A", "rogue_2", R("B", 1)) -- полное HP → обычный урон, броня −1
+	eq(hero(s2, "B", 1).hp, HP("golem") - (AMT("rogue_2") - 1))
 end)
 
 test("Алхимик: заклинания Командира +1", function()
@@ -201,19 +215,20 @@ test("Яд: сквозь Щит, в начале хода отравленног
 	eq(hero(s, "B", 1).hp, 4, "яд закончился")
 end)
 
-test("Ярость: с 6-го хода +1 за ход к урону, лечение не растёт", function()
+test("Ярость: по раундам, +1 за раунд к урону, лечение не растёт", function()
 	local s = new_match({ "warrior", "priestess", "pyromancer", "bard" }, BASIC_B)
-	for _ = 1, 5 do end_turn(s) end
-	eq(s.turn, 6)
-	eq(s.active, "B")
-	end_turn(s) -- ход 7 (A): Ярость +2
-	eq(s.active, "A")
+	while s.turn < FURY_TURN - 1 do end_turn(s) end
+	eq(rules_fury(s), 0, "раунд до Ярости")
+	end_turn(s)
+	eq(s.turn, FURY_TURN); eq(s.active, "A")
 	local before = hero(s, "B", 1).hp
 	play(s, "A", "warrior_1", R("B", 1))
-	eq(before - hero(s, "B", 1).hp, 3 + 2)
-	hero(s, "A", 1).hp = 1
-	play(s, "A", "priestess_1", R("A", 1))
-	eq(hero(s, "A", 1).hp, 4, "лечение без Ярости")
+	eq(before - hero(s, "B", 1).hp, AMT("warrior_1") + T.fury_step)
+	end_turn(s)
+	eq(rules_fury(s), T.fury_step, "ход B в том же раунде — та же Ярость")
+	hero(s, "B", 3).hp = 1
+	play(s, "B", "priestess_1", R("B", 3))
+	eq(hero(s, "B", 3).hp, 1 + AMT("priestess_1"), "лечение без Ярости")
 end)
 
 ------------------------------------------------------------------ цели
@@ -224,12 +239,12 @@ test("Провокация: Командир закрыт, пока жив Та�
 	local ok, reason = match.apply(s, { t = "PLAY_CARD", side = "A", card_uid = uid, target = R("B", 0) })
 	eq(ok, false); eq(reason, "bad_target")
 	play(s, "A", "rogue_1", R("B", 0)) -- обход
-	eq(cmdr(s, "B").hp, 18)
+	eq(cmdr(s, "B").hp, T.commander_hp - AMT("rogue_1"))
 	hero(s, "B", 1).hp = 1
 	play(s, "A", "pyromancer_1", R("B", 1))
 	eq(hero(s, "B", 1).alive, false)
 	play(s, "A", "warrior_1", R("B", 0)) -- Танка нет — Командир открыт
-	eq(cmdr(s, "B").hp, 15)
+	eq(cmdr(s, "B").hp, T.commander_hp - AMT("rogue_1") - AMT("warrior_1"))
 end)
 
 test("AoE Пироманта бьёт только героев, Метеор — и Командира за Танком", function()
@@ -237,10 +252,10 @@ test("AoE Пироманта бьёт только героев, Метеор �
 		{ a_spells = { { id = "meteor", lvl = 1 } } })
 	cmdr(s, "B").shield = 0
 	play(s, "A", "pyromancer_2")
-	eq(cmdr(s, "B").hp, 20)
-	eq(hero(s, "B", 2).hp, 6)
+	eq(cmdr(s, "B").hp, T.commander_hp)
+	eq(hero(s, "B", 2).hp, HP("warrior") - AMT("pyromancer_2"))
 	play(s, "A", "meteor")
-	eq(cmdr(s, "B").hp, 18)
+	eq(cmdr(s, "B").hp, T.commander_hp - 2)
 end)
 
 ------------------------------------------------------------------ сжигание и последний рубеж
@@ -296,7 +311,7 @@ test("Обмен: 1⚡, до первой карты, раз за ход", funct
 	local hand = s.sides.A.hand
 	local ok = match.apply(s, { t = "MULLIGAN", side = "A", hand_uids = { hand[1], hand[2] } })
 	truthy(ok)
-	eq(s.sides.A.energy, 3)
+	eq(s.sides.A.energy, FIRST_ENERGY - T.mulligan_cost)
 	eq(#s.sides.A.hand, 4)
 	local ok2, r2 = match.apply(s, { t = "MULLIGAN", side = "A", hand_uids = { hand[1] } })
 	eq(ok2, false); eq(r2, "mulligan_used")
@@ -386,10 +401,10 @@ test("card_display_value: аура, Боевой клич, Ярость и ба�
 	eq(v, 4, "аура Знаменосца +1")
 	s.sides.A.next_card_bonus = 2
 	eq(rules.card_display_value(s, card), 6, "Боевой клич +2")
-	s.turn = 6
-	eq(rules.card_display_value(s, card), 7, "Ярость +1")
+	s.turn = FURY_TURN
+	eq(rules.card_display_value(s, card), 6 + T.fury_step, "Ярость")
 	s.sides.A.heroes[1].alive = false
-	eq(rules.card_display_value(s, card), 6, "аура ушла")
+	eq(rules.card_display_value(s, card), 5 + T.fury_step, "аура ушла")
 end)
 
 test("revive: снимает winner, phase main, Командир 6 HP, ход игрока", function()

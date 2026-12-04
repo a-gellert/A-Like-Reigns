@@ -639,6 +639,89 @@ make('ui', 'ic_coin', 64, 64, cv => {
   cv.paint(rrect(32, 32, 6, 16, 2), solid(C.goldDark));
   cv.paint(circle(24, 23, 5), withAlpha(WHITE, 0.55));
 });
+// меню и настройки
+make('ui', 'ic_gear', 64, 64, cv => {
+  const teeth = [];
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    teeth.push(capsule(32 + Math.cos(a) * 16, 32 + Math.sin(a) * 16, 32 + Math.cos(a) * 25, 32 + Math.sin(a) * 25, 5));
+  }
+  for (const t of teeth) cv.paint(offsetShape(t, -2.5), solid(OUTLINE));
+  cv.paint(circle(32, 32, 21), solid(OUTLINE));
+  for (const t of teeth) cv.paint(t, solid(hex('#d8d6e2')));
+  cv.paint(circle(32, 32, 18), solid(hex('#d8d6e2')));
+  cv.paint(circle(32, 32, 8), solid(hex('#464455')));
+});
+function speaker(cv) {
+  outlined(cv, poly([[10, 24], [20, 24], [32, 12], [32, 52], [20, 40], [10, 40]]), solid(WHITE), 3);
+}
+make('ui', 'ic_sound_on', 64, 64, cv => {
+  speaker(cv);
+  arc(cv, 34, 32, 10, -0.9, 0.9, 2.5, solid(WHITE));
+  arc(cv, 34, 32, 18, -0.9, 0.9, 2.5, solid(WHITE));
+});
+make('ui', 'ic_sound_off', 64, 64, cv => {
+  speaker(cv);
+  cv.paint(capsule(40, 22, 56, 42, 3), solid(C.red));
+  cv.paint(capsule(56, 22, 40, 42, 3), solid(C.red));
+});
+function waves(cv, col) {
+  for (let k = 0; k < 3; k++) {
+    let prev = null;
+    for (let x = 10; x <= 54; x += 3) {
+      const y = 20 + k * 12 + Math.sin(x * 0.25) * 4;
+      if (prev) cv.paint(capsule(prev[0], prev[1], x, y, 2.5), solid(col));
+      prev = [x, y];
+    }
+  }
+}
+make('ui', 'ic_motion', 64, 64, cv => waves(cv, WHITE));
+make('ui', 'ic_motion_off', 64, 64, cv => {
+  for (let k = 0; k < 3; k++) cv.paint(capsule(10, 20 + k * 12, 54, 20 + k * 12, 2.5), solid(hex('#b9b6c4')));
+});
+make('ui', 'ic_globe', 64, 64, cv => {
+  outlined(cv, circle(32, 32, 24), solid(hex('#3b8fd6')), 3);
+  cv.paint(ellipse(32, 32, 10, 22), withAlpha(WHITE, 0));
+  arc(cv, 32, 32, 22, 0, Math.PI * 2, 1.5, withAlpha(WHITE, 0.8));
+  cv.paint(capsule(10, 32, 54, 32, 1.5), withAlpha(WHITE, 0.8));
+  cv.paint(capsule(32, 9, 32, 55, 1.5), withAlpha(WHITE, 0.8));
+  cv.paint(ring(32, 32, 11, 1.5), withAlpha(WHITE, 0.6));
+});
+make('ui', 'ic_trash', 64, 64, cv => {
+  outlined(cv, poly([[16, 20], [48, 20], [44, 56], [20, 56]]), solid(hex('#c9c4d6')), 3);
+  outlined(cv, rrect(32, 15, 40, 7, 3), solid(hex('#c9c4d6')), 2);
+  for (const x of [25, 32, 39]) cv.paint(capsule(x, 27, x, 49, 1.8), solid(hex('#5a5668')));
+});
+make('ui', 'ic_close', 64, 64, cv => {
+  outlined(cv, circle(32, 32, 24), solid(hex('#5a3a48')), 3);
+  cv.paint(capsule(23, 23, 41, 41, 3.5), solid(WHITE));
+  cv.paint(capsule(41, 23, 23, 41, 3.5), solid(WHITE));
+});
+// цели эффектов (просмотр карты)
+function crosshair(cv, col) {
+  cv.paint(ring(32, 32, 17, 4), solid(col));
+  for (const [x1, y1, x2, y2] of [[32, 6, 32, 20], [32, 44, 32, 58], [6, 32, 20, 32], [44, 32, 58, 32]]) {
+    cv.paint(capsule(x1, y1, x2, y2, 2.5), solid(col));
+  }
+  cv.paint(circle(32, 32, 4), solid(col));
+}
+make('ui', 'ic_target', 64, 64, cv => crosshair(cv, hex('#ff6a5a')));
+make('ui', 'ic_target_ally', 64, 64, cv => crosshair(cv, hex('#6ae07a')));
+make('ui', 'ic_dice', 64, 64, cv => {
+  outlined(cv, rrect(32, 32, 40, 40, 8), solid(WHITE), 3);
+  for (const [x, y] of [[22, 22], [42, 22], [32, 32], [22, 42], [42, 42]]) cv.paint(circle(x, y, 3.5), solid(OUTLINE));
+});
+make('ui', 'ic_self', 64, 64, cv => {
+  outlined(cv, circle(32, 22, 10), solid(hex('#ffd9a8')), 3);
+  outlined(cv, rrect(32, 48, 32, 20, 9), solid(hex('#ffd9a8')), 3);
+});
+make('ui', 'ic_hourglass', 64, 64, cv => {
+  outlined(cv, poly([[16, 10], [48, 10], [34, 32], [48, 54], [16, 54], [30, 32]]), solid(hex('#e8d4a8')), 3);
+  cv.paint(poly([[22, 46], [42, 46], [32, 38]]), solid(C.gold));
+  cv.paint(rrect(32, 9, 38, 5, 2), solid(C.woodDark));
+  cv.paint(rrect(32, 55, 38, 5, 2), solid(C.woodDark));
+});
+
 make('ui', 'ic_up', 64, 64, cv => {
   outlined(cv, poly([[32, 8], [54, 32], [40, 32], [40, 54], [24, 54], [24, 32], [10, 32]]), solid(C.green), 3);
 });

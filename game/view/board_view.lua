@@ -371,7 +371,7 @@ end
 function M.kick_slot(self, key, strength)
 	local bv = self.bv
 	local u = bv and bv.slots[key]
-	if not u or not u.ks then return end
+	if not u or not u.ks or motion.reduced then return end
 	motion.kick(u.ks, -(strength or 0.05) * 22)
 	motion.kick(u.kr, ((u.index or 0) % 2 == 0 and 1 or -1) * 3 * 20)
 end
@@ -410,6 +410,32 @@ function M.kick_button(self, name)
 	if b then motion.kick(b.ks, -0.09 * 22) end
 end
 
+-- ---------------------------------------------------------------- тряска экрана
+-- Копится от ударов (каждый добавляет порцию) и быстро затухает; амплитуда ограничена.
+-- В режиме «меньше анимаций» тряски нет.
+function M.add_shake(self, amount)
+	local bv = self.bv
+	if not bv or motion.reduced then return end
+	bv.shake = math.min(14, (bv.shake or 0) + (amount or 4))
+end
+
+local function apply_shake(bv, dt)
+	local s = bv.shake or 0
+	if s <= 0.05 then
+		if bv.shaking then
+			bv.shaking = false
+			gui.set_position(bv.root, vmath.vector3(bv.L.ox, bv.L.oy, 0))
+		end
+		bv.shake = 0
+		return
+	end
+	bv.shaking = true
+	bv.shake = s * math.exp(-dt * 11)
+	local k = s * bv.L.scale
+	-- случайность только визуальная
+	gui.set_position(bv.root, vmath.vector3(bv.L.ox + (math.random() * 2 - 1) * k, bv.L.oy + (math.random() * 2 - 1) * k, 0))
+end
+
 -- ---------------------------------------------------------------- реакция на курсор
 local function slot_alive(state, u)
 	if not state then return false end
@@ -423,6 +449,7 @@ function M.update(self, dt, state)
 	local bv = self.bv
 	if not bv then return end
 	bv.t = (bv.t or 0) + dt
+	apply_shake(bv, dt)
 	local p = self.hv and self.hv.pointer
 	local live = p and p.live
 	local under = live and M.slot_at(self, p.x, p.y)

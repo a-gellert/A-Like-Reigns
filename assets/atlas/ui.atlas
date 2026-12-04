@@ -80,10 +80,16 @@ images {
   image: "/assets/gen/ui/ic_check.png"
 }
 images {
+  image: "/assets/gen/ui/ic_close.png"
+}
+images {
   image: "/assets/gen/ui/ic_coin.png"
 }
 images {
   image: "/assets/gen/ui/ic_crown.png"
+}
+images {
+  image: "/assets/gen/ui/ic_dice.png"
 }
 images {
   image: "/assets/gen/ui/ic_draw.png"
@@ -101,13 +107,28 @@ images {
   image: "/assets/gen/ui/ic_flag.png"
 }
 images {
+  image: "/assets/gen/ui/ic_gear.png"
+}
+images {
+  image: "/assets/gen/ui/ic_globe.png"
+}
+images {
   image: "/assets/gen/ui/ic_hand.png"
 }
 images {
   image: "/assets/gen/ui/ic_heart.png"
 }
 images {
+  image: "/assets/gen/ui/ic_hourglass.png"
+}
+images {
   image: "/assets/gen/ui/ic_ice.png"
+}
+images {
+  image: "/assets/gen/ui/ic_motion.png"
+}
+images {
+  image: "/assets/gen/ui/ic_motion_off.png"
 }
 images {
   image: "/assets/gen/ui/ic_next.png"
@@ -125,7 +146,16 @@ images {
   image: "/assets/gen/ui/ic_retry.png"
 }
 images {
+  image: "/assets/gen/ui/ic_self.png"
+}
+images {
   image: "/assets/gen/ui/ic_shield.png"
+}
+images {
+  image: "/assets/gen/ui/ic_sound_off.png"
+}
+images {
+  image: "/assets/gen/ui/ic_sound_on.png"
 }
 images {
   image: "/assets/gen/ui/ic_star.png"
@@ -135,6 +165,15 @@ images {
 }
 images {
   image: "/assets/gen/ui/ic_swords.png"
+}
+images {
+  image: "/assets/gen/ui/ic_target.png"
+}
+images {
+  image: "/assets/gen/ui/ic_target_ally.png"
+}
+images {
+  image: "/assets/gen/ui/ic_trash.png"
 }
 images {
   image: "/assets/gen/ui/ic_up.png"

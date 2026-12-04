@@ -47,7 +47,11 @@ powershell -File tools/sim.ps1 200 normal 1            # симулятор ба
 - `game/view/` — `layout.lua` (канвас/слоты/ввод), `board_view.lua`, `hand_view.lua`
   (drag/Tap-Tap/цели/дим), `motion.lua` (пружины и встряски — ощущение карт и кнопок), `fx_player.lua` + `fx_timing.lua`,
   `tutorial_view.lua`, `result_view.lua`.
-- `game/platform/` — `poki.lua` (SDK, без дублей, pause), `save.lua`, `i18n.lua`, `beacon.lua`.
+- `game/platform/` — `poki.lua` (SDK, без дублей, pause), `save.lua`, `i18n.lua`, `beacon.lua`,
+  `audio.lua` (звуки: высота ±8 %, лимит повтора, лесенка, глушение по причинам), `settings.lua` (звук/анимации/язык).
+- `game/view/settings_view.lua` — меню-шестерёнка; `inspect_view.lua` — просмотр карты/героя значками.
+- Звуки: `tools/gen_sfx.js` → `assets/sfx/*.wav|.sound`, `main/audio.go` (компоненты `main:/audio#<имя>`).
+- Пауза — причины в `app_state.set_pause("ad"|"focus"|"menu", on)`; вкладка скрыта → пауза и тишина.
 - `game/gui/` — `battle`, `draft`, `hub` (`.gui` + тонкие `.gui_script`).
 - `game/app_state.lua` — общий модуль состояния приложения (`shared_state = 1`).
 - `tools/` — `test_core.lua`, `test_view.lua`, `test_meta.lua`, `sim.lua`, `build.ps1`, `serve.ps1`,

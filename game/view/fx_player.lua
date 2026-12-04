@@ -5,6 +5,7 @@ local board_view = require("game.view.board_view")
 local hand_view = require("game.view.hand_view")
 local cards = require("game.core.cards")
 local motion = require("game.view.motion")
+local audio = require("game.platform.audio")
 local app_state = require("game.app_state")
 local beacon = require("game.platform.beacon")
 local TIMING = require("game.view.fx_timing")
@@ -66,10 +67,15 @@ local function heart_pos(u)
 	return u.center.x + u.w / 2 - 26, u.center.y - u.h / 2 + 28
 end
 
-local function float_text(self, x, y, text, color, token, delay)
+-- всплывающее число: вылетает с отскоком, размер растёт с величиной (size — модуль числа)
+local function float_text(self, x, y, text, color, token, delay, size)
 	local function spawn()
 		if not alive(self, token) then return end
-		local n = new_text(self.bv.root, x, y, text, 1.1, color)
+		local s = 1.0 + math.min(size or 0, 12) * 0.07
+		local n = new_text(self.bv.root, x, y, text, s, color)
+		gui.set_scale(n, vmath.vector3(s * 0.3, s * 0.3, 1))
+		gui.animate(n, "scale", vmath.vector3(s, s, 1), gui.EASING_OUTBACK, 0.22)
+		gui.set_rotation(n, vmath.vector3(0, 0, (math.random() * 2 - 1) * 8))
 		gui.animate(n, "position.y", y + 64, gui.EASING_OUTQUAD, TIMING.float, delay or 0)
 		gui.animate(n, "color.w", 0, gui.EASING_INQUAD, TIMING.float, (delay or 0) + 0.15)
 		timer.delay(TIMING.float + (delay or 0) + 0.05, false, function()
@@ -109,17 +115,27 @@ local function shake(self, u, token)
 	end)
 end
 
--- Тряска всего экрана на летальном ударе (±6 px, 0.15 с).
-local function screen_shake(self)
-	local root = self.bv and self.bv.root
-	if not root then return end
-	local p = gui.get_position(root)
-	gui.animate(root, "position.x", p.x + 6, gui.EASING_OUTQUAD, 0.04)
-	gui.animate(root, "position.x", p.x - 6, gui.EASING_OUTQUAD, 0.04, 0.045)
-	gui.animate(root, "position.x", p.x, gui.EASING_OUTQUAD, 0.05, 0.09)
-	gui.animate(root, "position.y", p.y - 5, gui.EASING_OUTQUAD, 0.04)
-	gui.animate(root, "position.y", p.y + 5, gui.EASING_OUTQUAD, 0.04, 0.045)
-	gui.animate(root, "position.y", p.y, gui.EASING_OUTQUAD, 0.05, 0.09)
+-- Тряска экрана копится от ударов и затухает (board_view.update), см. board_view.add_shake.
+local function screen_shake(self, amount)
+	board_view.add_shake(self, amount or 6)
+end
+
+-- искры от удара: веер из мелких звёздочек (случайность — только визуал)
+local function sparks(self, x, y, n, color, token)
+	if not alive(self, token) or motion.reduced then return end
+	for _ = 1, n do
+		local a = math.random() * math.pi * 2
+		local d = 40 + math.random() * 50
+		local s = 16 + math.random() * 14
+		local node = new_sprite(self.bv.root, "ui", "fx_spark", x, y, s, s)
+		gui.set_color(node, color)
+		gui.animate(node, "position", vmath.vector3(x + math.cos(a) * d, y + math.sin(a) * d, 0), gui.EASING_OUTQUAD, 0.3)
+		gui.animate(node, "scale", vmath.vector3(0.2, 0.2, 1), gui.EASING_INQUAD, 0.3)
+		gui.animate(node, "color.w", 0, gui.EASING_INQUAD, 0.3, 0.05)
+		timer.delay(0.36, false, function()
+			if alive(self, token) and node then gui.delete_node(node) end
+		end)
+	end
 end
 
 local function projectile(self, from_x, from_y, to_x, to_y, image, color, token)
@@ -194,6 +210,8 @@ function H.PLAY(self, e, token)
 	local target = slot(self, e.target)
 	local def = e.def and cards.get(e.def)
 	local category = def and def.category or "strike"
+	if e.side ~= "A" then audio.play("play") end -- свой розыгрыш озвучен в момент броска карты
+	if owner then board_view.kick_slot(self, owner.key, 0.05) end
 
 	if e.owner and e.owner.slot == 0 then
 		-- заклинание Командира: вспышка и снаряд
@@ -237,15 +255,32 @@ function H.DAMAGE(self, e, token)
 		end)
 	end
 	shake(self, u, token)
-	if (e.hp or 1) <= 0 then screen_shake(self) end
+	local amount = e.amount or 0
+	local lethal = (e.hp or 1) <= 0
+	local big = lethal or amount >= 5
+	local blocked = (e.absorbed or 0) >= amount and amount > 0
+	-- тряска копится от каждого удара; сильный и смертельный — заметнее
+	screen_shake(self, lethal and 9 or (big and 5 or math.min(3, amount * 0.6)))
+	board_view.kick_slot(self, u.key, big and 0.12 or 0.06)
+	if blocked then
+		audio.play("shield", { pitch = 0.9 })
+	elseif e.kind == "poison" then
+		audio.play("poison")
+	else
+		audio.play(big and "hit_big" or "hit", { ladder = true })
+	end
+	if not blocked and e.kind ~= "poison" then
+		sparks(self, u.center.x, u.center.y, big and 9 or 5, big and C.yellow or C.white, token)
+	end
 	if u.heart then
 		gui.set_scale(u.heart, vmath.vector3(1, 1, 1))
 		gui.animate(u.heart, "scale", vmath.vector3(1.3, 1.3, 1), gui.EASING_OUTQUAD, 0.08)
 		gui.animate(u.heart, "scale", vmath.vector3(1, 1, 1), gui.EASING_INQUAD, 0.12, 0.08)
 	end
 	if u.portrait then flash(self, u.portrait, token) end
-	float_text(self, hx, hy + 40, "-" .. tostring(e.amount or 0), C.red, token, (e.absorbed or 0) > 0 and 0.08 or 0)
-	return TIMING.damage
+	float_text(self, hx, hy + 40, "-" .. tostring(amount), C.red, token, (e.absorbed or 0) > 0 and 0.08 or 0, amount)
+	-- «стоп-кадр»: после сильного удара очередь на миг замирает — удар успевает «дойти»
+	return TIMING.damage + (big and 0.1 or 0)
 end
 
 function H.HEAL(self, e, token)
@@ -253,7 +288,11 @@ function H.HEAL(self, e, token)
 	if not u then return TIMING.heal end
 	local hx, hy = heart_pos(u)
 	ring_at(self, hx, hy, C.green, token)
-	float_text(self, hx, hy + 40, "+" .. tostring(e.amount or 0), C.green, token)
+	if (e.amount or 0) > 0 then
+		audio.play("heal")
+		board_view.kick_slot(self, u.key, 0.04)
+	end
+	float_text(self, hx, hy + 40, "+" .. tostring(e.amount or 0), C.green, token, 0, e.amount)
 	return TIMING.heal
 end
 
@@ -263,13 +302,15 @@ function H.SHIELD(self, e, token)
 	local hx, hy = heart_pos(u)
 	local amount = e.amount or 0
 	ring_at(self, hx - 28, hy, C.blue, token)
-	float_text(self, hx - 28, hy + 40, (amount >= 0 and "+" or "") .. tostring(amount), C.blue, token)
+	audio.play(amount >= 0 and "shield" or "shield_break")
+	float_text(self, hx - 28, hy + 40, (amount >= 0 and "+" or "") .. tostring(amount), C.blue, token, 0, math.abs(amount))
 	return TIMING.shield
 end
 
 function H.STATUS(self, e, token)
 	local u = slot(self, e.target)
 	if u then ring_at(self, u.center.x, u.center.y, C.purple, token) end
+	if e.status == "poison" then audio.play("poison") end
 	return TIMING.status
 end
 
@@ -283,6 +324,9 @@ function H.DEATH(self, e, token)
 	local u = slot(self, e.target)
 	if not u then return TIMING.death.fade end
 	local t = TIMING.death.fade
+	audio.play("death")
+	screen_shake(self, 7)
+	sparks(self, u.center.x, u.center.y, 10, vmath.vector4(0.8, 0.75, 0.7, 1), token)
 	gui.animate(u.portrait, "color.w", 0, gui.EASING_INQUAD, t)
 	gui.animate(u.heart, "color.w", 0, gui.EASING_INQUAD, t)
 	gui.animate(u.hp, "color.w", 0, gui.EASING_INQUAD, t)
@@ -302,6 +346,7 @@ function H.BURN(self, e, token)
 	local c = hv and hv.cards and hv.cards[e.card_uid]
 	local x, y = self.bv.S.deck.x, self.bv.S.deck.y
 	if c then x, y = c.x, c.y end
+	audio.play("burn")
 	for i = 1, 3 do
 		local fx = new_sprite(self.bv.root, "ui", "fx_flame", x + (i - 2) * 18, y + 10, 40, 40)
 		gui.set_color(fx, vmath.vector4(1, 0.7, 0.3, 0.9))
@@ -335,6 +380,7 @@ function H.DRAW(self, e, token)
 		end
 		gui.set_scale(bv.deck.back, vmath.vector3(1.12, 1.12, 1))
 		gui.animate(bv.deck.back, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTBACK, 0.2)
+		audio.play("draw", { ladder = true })
 		return TIMING.draw * 0.5
 	end
 	local eh = bv.enemy_hand
@@ -352,10 +398,19 @@ end
 function H.SHUFFLE(self, e, token)
 	local d = self.bv.S.deck
 	ring_at(self, d.x, d.y, C.blue, token)
+	audio.play("shuffle")
 	return TIMING.shuffle
 end
 
 function H.TURN(self, e, token)
+	audio.reset_ladder()
+	audio.play(e.side == "A" and "turn" or "turn_enemy")
+	-- первая Ярость боя — отдельный «гул»
+	if (e.fury or 0) > 0 and not self.fury_announced then
+		self.fury_announced = true
+		audio.play("fury")
+		screen_shake(self, 5)
+	end
 	banner_icon(self, "heroes", e.side == "A" and "cmdr_player" or "cmdr_goblin",
 		e.side == "A" and C.blue or C.red, token, TIMING.turn)
 	return TIMING.turn
@@ -372,6 +427,8 @@ function H.SIDE_BUFF(self, e, token)
 end
 
 function H.WIN(self, e, token)
+	audio.play(e.side == "A" and "win" or "lose")
+	screen_shake(self, e.side == "A" and 4 or 8)
 	banner_icon(self, "ui", e.side == "A" and "ic_crown" or "skull",
 		e.side == "A" and C.yellow or C.red, token, TIMING.win)
 	return TIMING.win

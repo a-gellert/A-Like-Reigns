@@ -28,13 +28,13 @@ M.heroes = {
 		},
 	},
 	golem = {
-		role = "tank", hp = 11, unlock_stage = 0,
+		role = "tank", hp = 9, unlock_stage = 0,
 		passive = { armor = 1 },
 		cards = {
 			{ id = "golem_1", cost = 1, target = "enemy", category = "strike",
 				ops = { { op = "damage", amount = 2 } } },
 			{ id = "golem_2", cost = 2, target = "enemy", category = "strike",
-				ops = { { op = "damage", amount = 3 }, { op = "shield", amount = 4, to = "self" } } },
+				ops = { { op = "damage", amount = 3 }, { op = "shield", amount = 2, to = "self" } } },
 		},
 	},
 	berserker = {
@@ -44,7 +44,7 @@ M.heroes = {
 			{ id = "berserker_1", cost = 1, target = "enemy", category = "strike",
 				ops = { { op = "damage", amount = 3 }, { op = "self_damage", amount = 1 } } },
 			{ id = "berserker_2", cost = 2, target = "enemy", category = "strike",
-				ops = { { op = "damage", amount = 4 }, { op = "shield", amount = 2, to = "self" } } },
+				ops = { { op = "damage", amount = 3 }, { op = "shield", amount = 2, to = "self" } } },
 		},
 	},
 	warrior = {
@@ -90,7 +90,7 @@ M.heroes = {
 		passive = { pierce = true },
 		cards = {
 			{ id = "archer_1", cost = 1, target = "enemy", category = "magic",
-				ops = { { op = "damage", amount = 2 } } },
+				ops = { { op = "damage", amount = 3 } } },
 			{ id = "archer_2", cost = 2, target = "enemy", category = "magic",
 				ops = { { op = "damage", amount = 2 }, { op = "damage", amount = 2, to = "random_enemy" } } },
 		},
@@ -109,9 +109,9 @@ M.heroes = {
 		role = "support", hp = 6, unlock_stage = 0,
 		cards = {
 			{ id = "priestess_1", cost = 1, target = "ally", category = "support",
-				ops = { { op = "heal", amount = 3 } } },
+				ops = { { op = "heal", amount = 4 } } },
 			{ id = "priestess_2", cost = 2, target = "none", category = "support",
-				ops = { { op = "heal", amount = 2, to = "all_allies_and_commander" } } },
+				ops = { { op = "heal", amount = 3, to = "all_allies_and_commander" } } },
 		},
 	},
 	bard = {
@@ -119,7 +119,7 @@ M.heroes = {
 		passive = { draw_bonus = 1 },
 		cards = {
 			{ id = "bard_1", cost = 1, target = "enemy", category = "strike",
-				ops = { { op = "damage", amount = 1 }, { op = "draw", amount = 1 } } },
+				ops = { { op = "damage", amount = 2 }, { op = "draw", amount = 1 } } },
 			{ id = "bard_2", cost = 2, target = "none", category = "support",
 				ops = { { op = "turn_bonus", amount = 1 } } },
 		},

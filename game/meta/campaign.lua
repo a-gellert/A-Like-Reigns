@@ -27,6 +27,7 @@ function M.new_progress()
 		ftue_done = false,
 		draft_seed = 1,
 		team = nil,
+		settings = { sound = true, motion = true }, -- звук, анимации; lang — после выбора
 	}
 end
 

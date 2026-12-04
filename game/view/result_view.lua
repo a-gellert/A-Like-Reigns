@@ -1,6 +1,7 @@
 -- Экран результата боя: победа/поражение, золото этапа, кнопка продолжения.
 local app_state = require("game.app_state")
 local poki = require("game.platform.poki")
+local audio = require("game.platform.audio")
 local match = require("game.core.match")
 
 local M = {}
@@ -69,6 +70,7 @@ function M.show(self, state, stage, opts)
 		new_text(win, 26, gy, "+" .. tostring(stage.gold or 0), 1.1, vmath.vector4(0.96, 0.82, 0.42, 1))
 		gui.set_scale(coin, vmath.vector3(0.2, 0.2, 1))
 		gui.animate(coin, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTBACK, 0.35, 0.35)
+		timer.delay(0.4, false, function() audio.play("coin") end)
 	end
 
 	local by = -tall / 2 + (opts.second_wind and 170 or 80)
@@ -109,6 +111,7 @@ function M.on_input(self, action_id, action)
 	if not self.result then return false end
 	if self.result.ad_pending then return true end
 	if action.pressed and gui.pick_node(self.result.button, action.x, action.y) then
+		audio.play("click")
 		local r = close(self)
 		msg.post("#main", "battle_over", {
 			winner = r.winner,
@@ -118,6 +121,7 @@ function M.on_input(self, action_id, action)
 		return true
 	end
 	if action.pressed and self.result.second and gui.pick_node(self.result.second, action.x, action.y) then
+		audio.play("click")
 		self.result.ad_pending = true
 		poki.rewarded_break(function(ok)
 			if not self.result then return end

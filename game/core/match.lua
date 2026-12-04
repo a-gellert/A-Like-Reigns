@@ -69,6 +69,7 @@ local function start_turn(ctx, side_id)
 	state.active = side_id
 	side.turns_taken = side.turns_taken + 1
 	side.energy = T.energy
+	if state.turn == 1 and T.first_turn_energy then side.energy = T.first_turn_energy end -- первый ход партии слабее
 	side.mulligan_used = false
 	side.cards_played = 0
 	util.emit(ctx, { e = "TURN", side = side_id, turn = state.turn, fury = rules.fury(state) })

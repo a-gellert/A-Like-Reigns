@@ -126,6 +126,7 @@ end
 
 -- встряска: s — масштаб (0.05 = заметный щелчок), r — поворот в градусах
 function M.juice(b, s, r, sign)
+	if M.reduced then return b end
 	M.kick(b.kick_s, -(s or 0.05) * 22)
 	if r and r ~= 0 then M.kick(b.kick_r, (sign or 1) * r * 20) end
 	return b
@@ -174,7 +175,15 @@ end
 
 -- лёгкое «дыхание» руки, фаза от x — по руке бежит волна
 function M.breath(t, x)
+	if M.reduced then return 0, 0 end
 	return 2.2 * math.sin(1.7 * t + x * 0.013), 0.6 * math.sin(1.1 * t + x * 0.009 + 1.3)
+end
+
+-- «Меньше анимаций» (настройка): без встрясок, дыхания, покачивания и тряски экрана.
+-- Пружины остаются — без них карты бы прыгали.
+M.reduced = false
+function M.set_reduced(on)
+	M.reduced = on and true or false
 end
 
 return M

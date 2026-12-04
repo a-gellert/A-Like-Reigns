@@ -122,7 +122,7 @@ local function landscape_slots()
 		hand = { x = 800, y = 125, card_w = 170, card_h = 235, span = 780 },
 		mulligan = { x = 1330, y = 100, w = 120, h = 120 },
 		end_turn = { x = 1490, y = 100, r = 75 },
-		menu = { x = 1290, y = 860, w = 70, h = 70 },
+		menu = { x = 190, y = 832, w = 64, h = 64 },
 		turn_badge = { x = 80, y = 830, w = 110, h = 60 },
 		fury_badge = { x = 1200, y = 830, w = 110, h = 60 },
 		log = { x = 1520, y = 400, w = 140, h = 260 },

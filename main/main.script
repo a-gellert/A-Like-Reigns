@@ -8,6 +8,10 @@ local poki = require("game.platform.poki")
 local i18n = require("game.platform.i18n")
 local campaign = require("game.meta.campaign")
 local progress_model = require("game.meta.progress")
+local audio = require("game.platform.audio")
+local settings = require("game.platform.settings")
+
+local SCREEN_URL = { battle = "#battle", draft = "#draft", hub = "#hub" }
 
 local function save_progress()
 	if app_state.progress then progress_model.save(app_state.progress) end
@@ -32,7 +36,7 @@ local function start_battle(stage_no, heroes, golden_slot)
 	app_state.seed = setup.seed
 	app_state.golden_slot = golden_slot
 	app_state.screen = "battle"
-	app_state.paused = false
+	app_state.set_pause("menu", false) -- новый экран — меню закрыто (реклама и вкладка — свои причины)
 	poki.gameplay_stop()
 	hide_screens()
 	msg.post("#battle", "enable")
@@ -62,26 +66,52 @@ local function show_hub(cleared_stage)
 	msg.post("#hub", "hub_setup", {})
 end
 
+-- Вкладка скрыта/показана: пауза "focus", звук глушится, Poki gameplay_stop.
+-- Возврат — с небольшой задержкой, чтобы бот не сходил в первый же кадр.
+local function on_focus(self, visible)
+	if not visible then
+		if app_state.is_paused_by("focus") then return end
+		app_state.set_pause("focus", true)
+		audio.mute("focus", true)
+		poki.gameplay_stop()
+		if app_state.screen == "battle" then msg.post("#battle", "poki_pause") end
+	else
+		if not app_state.is_paused_by("focus") then return end
+		timer.delay(0.3, false, function()
+			app_state.set_pause("focus", false)
+			audio.mute("focus", false)
+			if app_state.screen == "battle" and not app_state.paused then msg.post("#battle", "focus_resume") end
+		end)
+	end
+end
+
 function init(self)
+	app_state.pause_reasons = {}
 	app_state.paused = false
 	poki.init()
 	i18n.detect_language()
 	poki.set_pause_handler(function(paused)
 		self.paused = paused
-		app_state.paused = paused
+		app_state.set_pause("ad", paused)
+		audio.mute("ad", paused)
 		msg.post("#battle", paused and "poki_pause" or "poki_resume")
 	end)
 
 	window.set_listener(function(_, event, data)
-		if event ~= window.WINDOW_EVENT_RESIZED then return end
-		if app_state.screen == "battle" then msg.post("#battle", "resized")
-		elseif app_state.screen == "draft" then msg.post("#draft", "resized")
-		elseif app_state.screen == "hub" then msg.post("#hub", "resized") end
+		if event == window.WINDOW_EVENT_FOCUS_LOST or event == window.WINDOW_EVENT_ICONFIED then
+			on_focus(self, false)
+		elseif event == window.WINDOW_EVENT_FOCUS_GAINED or event == window.WINDOW_EVENT_DEICONIFIED then
+			on_focus(self, true)
+		elseif event == window.WINDOW_EVENT_RESIZED then
+			local url = SCREEN_URL[app_state.screen]
+			if url then msg.post(url, "resized") end
+		end
 	end)
 
 	local p = progress_model.load()
 	if not p then p = campaign.new_progress() end
 	app_state.progress = p
+	settings.apply(p) -- звук, анимации, язык из сохранения
 
 	local cfg_stage = tonumber(sys.get_config_string("duel.stage", ""))
 	local cfg_screen = sys.get_config_string("duel.screen", "")
@@ -143,5 +173,13 @@ function on_message(self, message_id, message, sender)
 		start_battle(p.stage, message.heroes, message.golden_slot)
 	elseif message_id == hash("hub_next") then
 		show_draft()
+	elseif message_id == hash("reset_progress") then
+		-- сброс из меню: новый прогресс (настройки игрока сохраняем), сразу бой 1
+		local old = app_state.progress
+		local p = campaign.new_progress()
+		if old and old.settings then p.settings = old.settings end
+		app_state.progress = p
+		save_progress()
+		start_battle(1)
 	end
 end

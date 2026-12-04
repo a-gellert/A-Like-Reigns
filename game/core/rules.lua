@@ -48,8 +48,10 @@ function M.has_taunt(state, side_id)
 end
 
 function M.fury(state)
-	if state.turn < T.fury_start_turn then return 0 end
-	return (state.turn - T.fury_start_turn + 1) * T.fury_step
+	-- считаем по раундам (пара ходов), чтобы урон рос одинаково для обеих сторон
+	local round = math.ceil(state.turn / 2)
+	if round < T.fury_start_round then return 0 end
+	return (round - T.fury_start_round + 1) * T.fury_step
 end
 
 -- Цифра на карте в руке: итог первого основного эффекта с аурами/бонусами/Яростью.
@@ -157,7 +159,7 @@ function M.calc_damage(state, src, ref, base, opts)
 	local unit = util.unit(state, ref)
 	if amount > 0 and ref.slot > 0 then
 		local armor = M.hero_passive(state, ref.side, ref.slot, "armor") or 0
-		if armor > 0 then amount = math.max(T.armor_min_damage, amount - armor) end
+		if armor > 0 and amount >= (T.armor_threshold or 1) then amount = math.max(T.armor_min_damage, amount - armor) end
 	end
 
 	local absorbed = 0

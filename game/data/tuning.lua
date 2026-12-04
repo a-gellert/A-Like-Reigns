@@ -7,11 +7,12 @@ return {
 	hand_max = 5,               -- лишний добор не берётся, карта остаётся в колоде
 	skip_first_draw = true,     -- в свой первый ход сторона не добирает (уже есть 4 карты)
 
-	commander_hp = 20,
-	second_player_shield = 5,   -- бонус ходящему вторым
+	commander_hp = 16,
+	second_player_shield = 7,   -- бонус ходящему вторым
+	first_turn_energy = 3,      -- самый первый ход партии: 3 энергии вместо 4
 
-	fury_start_turn = 6,        -- turn считается по ходам обеих сторон (1, 2, 3 ...)
-	fury_step = 1,              -- +1 урона за каждый ход начиная с fury_start_turn
+	fury_start_round = 4,       -- раунд = пара ходов (ход 1–2 = раунд 1); Ярость с 4-го раунда (ход 7+)
+	fury_step = 1,              -- +1 урона за каждый раунд начиная с fury_start_round
 
 	mulligan_cost = 1,
 	mulligan_max = 3,
@@ -20,4 +21,5 @@ return {
 	golden_dmg = 1,
 
 	armor_min_damage = 1,       -- броня (Голем) не опускает урон ниже 1
+	armor_threshold = 3,        -- броня срезает только удары от 3 (мелкие удары проходят полностью)
 }

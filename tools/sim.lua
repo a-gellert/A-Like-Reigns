@@ -59,7 +59,7 @@ for g = 1, N do
 	else
 		if s.winner == "A" then stats.first_wins = stats.first_wins + 1 end
 		stats.turns[#stats.turns + 1] = s.turn
-		if s.turn >= T.fury_start_turn then stats.fury = stats.fury + 1 end
+		if require("game.core.rules").fury(s) > 0 then stats.fury = stats.fury + 1 end
 		if last_stand then stats.last_stand = stats.last_stand + 1 end
 		stats.cmdr_hp_left = stats.cmdr_hp_left + s.sides[s.winner].commander.hp
 		for _, side_id in ipairs({ "A", "B" }) do
@@ -86,7 +86,7 @@ print(string.format("Не закончились за 120 ходов: %d", stats
 print(string.format("Винрейт первого хода: %.1f%%  (второму +%d Щита)", pct(stats.first_wins, done), T.second_player_shield))
 print(string.format("Ходов (обеих сторон): среднее %.1f, медиана %d, p10 %d, p90 %d", sum / done, q(0.5), q(0.1), q(0.9)))
 print(string.format("Оценка длины боя: ~%d с (медиана, %d с на ход)", q(0.5) * SECONDS_PER_TURN, SECONDS_PER_TURN))
-print(string.format("Дошли до Ярости (ход %d+): %.1f%%", T.fury_start_turn, pct(stats.fury, done)))
+print(string.format("Дошли до Ярости (раунд %d+): %.1f%%", T.fury_start_round, pct(stats.fury, done)))
 print(string.format("Был «последний рубеж»: %.1f%%", pct(stats.last_stand, done)))
 print(string.format("HP Командира победителя в среднем: %.1f", stats.cmdr_hp_left / done))
 print("\nГерой          роль     игр   винрейт  погиб")
