@@ -9,6 +9,7 @@ local i18n = require("game.platform.i18n")
 local poki = require("game.platform.poki")
 local beacon = require("game.platform.beacon")
 local stages_db = require("game.data.stages_db")
+local motion = require("game.view.motion")
 
 local C = {
 	white = vmath.vector4(1, 1, 1, 1),
@@ -131,6 +132,9 @@ local function build_card(bv, G, hero_id, x, y)
 	local h = heroes_db.heroes[hero_id]
 	local cw, ch = G.card_w, G.card_h
 	local root = box(bv.root, x, y, cw * 1.1, ch * 1.08, C.clear)
+	-- выбор — мягкий ореол под карточкой (создаётся первым, чтобы быть снизу)
+	local halo = sprite(root, "ui", "fx_halo", 0, 0, cw * 1.4, ch * 1.3)
+	gui.set_color(halo, C.clear)
 	panel(root, 0, 0, cw, ch, C.dark)
 	sprite(root, "heroes", hero_id, 0, 26, 100, 100)
 	sprite(root, "ui", "role_" .. tostring(h.role), -cw / 2 + 24, ch / 2 - 24, 26, 26)
@@ -146,16 +150,16 @@ local function build_card(bv, G, hero_id, x, y)
 	show(check, false)
 	local star = sprite(root, "ui", "ic_star", -cw / 2 + 18, ch / 2 - 18, 30, 30)
 	show(star, false)
-	local marks = {}
-	for _, m in ipairs({
-		{ 0, ch / 2 + 3, cw + 8, 5 }, { 0, -ch / 2 - 3, cw + 8, 5 },
-		{ -cw / 2 - 3, 0, 5, ch + 8 }, { cw / 2 + 3, 0, 5, ch + 8 },
-	}) do
-		local n = box(root, m[1], m[2], m[3], m[4], C.green)
-		show(n, false)
-		marks[#marks + 1] = n
-	end
-	return { root = root, hero = hero_id, x = x, y = y, check = check, star = star, marks = marks }
+	return {
+		root = root, hero = hero_id, x = x, y = y, w = cw, h = ch, check = check, star = star, halo = halo,
+		-- первое появление: карточка всплывает снизу и раскрывается
+		body = (function()
+			local b = motion.body(x, y - 70)
+			motion.reset(b.scale, 0.55)
+			return b
+		end)(),
+		halo_a = 0,
+	}
 end
 
 local function update_card_marks(self)
@@ -164,11 +168,11 @@ local function update_card_marks(self)
 	for id, c in pairs(self.cards) do
 		local sel = selected_index[id] ~= nil
 		show(c.check, sel)
-		for _, m in ipairs(c.marks) do show(m, sel) end
+		c.selected = sel
 		show(c.star, self.golden_slot and selected_index[id] == self.golden_slot)
 	end
 	if self.btn_to_battle then
-		gui.set_color(self.btn_to_battle, #self.selected == 4 and C.white or vmath.vector4(0.5, 0.5, 0.55, 1))
+		gui.set_color(self.btn_to_battle, #self.selected == 4 and vmath.vector4(0.55, 0.9, 0.6, 1) or vmath.vector4(0.5, 0.5, 0.55, 1))
 	end
 	if self.btn_golden then
 		gui.set_color(self.btn_golden, self.golden_slot and vmath.vector4(0.6, 0.55, 0.7, 1) or C.white)
@@ -195,9 +199,12 @@ local function rebuild(self)
 	box(bv.root, L.vw * 0.5, L.vh * 0.5, L.vw, L.vh, vmath.vector4(0.03, 0.03, 0.06, 0.55))
 
 	local stage = stages_db.stages[p.stage] or stages_db.stages[1]
-	text(bv.root, G.stage.x, G.stage.y, i18n.t("stage", { n = p.stage }), 0.9, C.white)
+	-- этап: флажок (у босса — череп) и номер, без слов
+	sprite(bv.root, "ui", stage.boss and "skull" or "ic_flag", G.stage.x - 26, G.stage.y, 44, 44)
+	text(bv.root, G.stage.x + 22, G.stage.y, p.stage, 0.95, stage.boss and vmath.vector4(1, 0.5, 0.45, 1) or C.white)
 	build_enemy(bv, G, stage)
-	text(bv.root, L.vw * 0.5, G.title_y, i18n.t("pick_heroes", { n = 4 }), 0.95, C.gold)
+	-- «против кого»: скрещённые мечи между врагом и выбором
+	sprite(bv.root, "ui", "ic_swords", L.vw * 0.5, G.title_y, 56, 56)
 
 	self.cards = {}
 	local pool = self.pool or {}
@@ -209,39 +216,46 @@ local function rebuild(self)
 		self.cards[id] = build_card(bv, G, id, x, y)
 	end
 
-	-- Выбранный отряд
+	-- Выбранный отряд: 4 ячейки, пустые мягко пульсируют — это и есть «выбери 4»
 	local strip = self.selected or {}
+	self.strip = {}
 	for i = 1, 4 do
 		local x = L.vw * 0.5 - 180 + (i - 1) * 120
 		local id = strip[i]
-		panel(bv.root, x, G.strip_y, 104, 72, C.dark)
+		local cell = panel(bv.root, x, G.strip_y, 104, 72, C.dark)
+		self.strip[i] = { node = cell, filled = id ~= nil }
 		if id then
-			sprite(bv.root, "heroes", id, x, G.strip_y, 58, 58)
+			local h = sprite(bv.root, "heroes", id, x, G.strip_y, 58, 58)
+			if self.just_added == i then
+				gui.set_scale(h, vmath.vector3(0.3, 0.3, 1))
+				gui.animate(h, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTBACK, 0.3)
+			end
 			if self.golden_slot == i then
 				sprite(bv.root, "ui", "ic_star", x + 34, G.strip_y + 24, 26, 26)
 			end
 		end
 	end
+	self.just_added = nil
 
-	-- Кнопки
-	local refresh = sprite(bv.root, "ui", "btn_rewarded", G.refresh.x, G.refresh.y, 200, 64)
+	-- Кнопки без подписей. Rewarded — фиолетовые со значком видео, не крупнее «В бой».
+	local refresh = sprite(bv.root, "ui", "btn_rewarded", G.refresh.x, G.refresh.y, 150, 70)
 	gui.set_slice9(refresh, vmath.vector4(16, 16, 16, 16))
 	self.btn_refresh = refresh
-	sprite(bv.root, "ui", "ic_video", G.refresh.x - 70, G.refresh.y, 28, 28)
-	text(bv.root, G.refresh.x + 16, G.refresh.y, i18n.t("refresh_pool"), 0.58)
+	sprite(bv.root, "ui", "ic_video", G.refresh.x - 32, G.refresh.y, 36, 36)
+	sprite(bv.root, "ui", "ic_refresh", G.refresh.x + 26, G.refresh.y, 40, 40)
 
 	if stage.boss then
-		self.btn_golden = sprite(bv.root, "ui", "btn_rewarded", G.golden.x, G.golden.y, 190, 64)
+		self.btn_golden = sprite(bv.root, "ui", "btn_rewarded", G.golden.x, G.golden.y, 150, 70)
 		gui.set_slice9(self.btn_golden, vmath.vector4(16, 16, 16, 16))
-		sprite(bv.root, "ui", "ic_star", G.golden.x - 66, G.golden.y, 28, 28)
-		text(bv.root, G.golden.x + 14, G.golden.y, i18n.t("golden_hero"), 0.56)
+		sprite(bv.root, "ui", "ic_video", G.golden.x - 32, G.golden.y, 36, 36)
+		sprite(bv.root, "ui", "ic_star", G.golden.x + 26, G.golden.y, 40, 40)
 	else
 		self.btn_golden = nil
 	end
 
 	self.btn_to_battle = sprite(bv.root, "ui", "btn_wide", G.to_battle.x, G.to_battle.y, 210, 84)
 	gui.set_slice9(self.btn_to_battle, vmath.vector4(18, 18, 18, 18))
-	text(bv.root, G.to_battle.x, G.to_battle.y, i18n.t("to_battle"), 0.8)
+	self.icon_to_battle = sprite(bv.root, "ui", "ic_swords", G.to_battle.x, G.to_battle.y, 60, 60)
 
 	update_card_marks(self)
 	send_beacon(self)
@@ -270,7 +284,50 @@ function on_message(self, message_id, message, sender)
 	end
 end
 
-function update(self, dt) end
+-- Карточки драфта живут как карты в руке: наклон к курсору, подъём, встряска на выбор.
+function update(self, dt)
+	if not self.bv or not self.cards then return end
+	self.t = (self.t or 0) + dt
+	local p = self.pointer
+	for _, c in pairs(self.cards) do
+		if c.root and c.body then
+			local hover = p and p.live and math.abs(p.x - c.x) <= c.w * 0.55 and math.abs(p.y - c.y) <= c.h * 0.55
+			local t = { x = c.x, y = c.y, lean = false, scale = 1, lift = 0 }
+			if hover then
+				t.scale, t.lift = 1.07, 10
+				t.tilt_x = motion.clamp((p.x - c.x) / (c.w * 0.5), -1, 1)
+				t.tilt_y = motion.clamp((p.y - c.y) / (c.h * 0.5), -1, 1)
+			end
+			if c.selected then t.lift = t.lift + 8 end
+			if hover ~= c.hover then
+				c.hover = hover
+				if hover then motion.juice(c.body, 0.03, 2) end
+			end
+			motion.update(c.body, t, dt)
+			local x, y, rot, sx, sy = motion.pose(c.body)
+			gui.set_position(c.root, vmath.vector3(x, y, 0))
+			gui.set_rotation(c.root, vmath.vector3(0, 0, rot))
+			gui.set_scale(c.root, vmath.vector3(sx, sy, 1))
+			local ha = c.selected and (0.55 + 0.15 * math.sin(self.t * 4)) or 0
+			c.halo_a = c.halo_a + (ha - c.halo_a) * math.min(1, dt * 8)
+			gui.set_color(c.halo, vmath.vector4(0.4, 1, 0.5, c.halo_a))
+		end
+	end
+	-- пустые ячейки отряда дышат, первая пустая — ярче
+	local first_empty = true
+	for _, cell in ipairs(self.strip or {}) do
+		if not cell.filled then
+			local a = first_empty and (0.6 + 0.35 * math.sin(self.t * 5)) or 0.45
+			gui.set_color(cell.node, vmath.vector4(0.18, 0.16, 0.26, a + 0.3))
+			first_empty = false
+		end
+	end
+	-- «В бой» пульсирует, когда отряд собран
+	if self.icon_to_battle then
+		local s = (#(self.selected or {}) == 4) and (1 + 0.08 * math.sin(self.t * 6)) or 0.85
+		gui.set_scale(self.icon_to_battle, vmath.vector3(s, s, 1))
+	end
+end
 
 send_beacon = function(self)
 	local L = self.bv and self.bv.L
@@ -299,9 +356,16 @@ send_beacon = function(self)
 end
 
 function on_input(self, action_id, action)
-	if app_state.paused or not action.pressed then return true end
 	local G = self.G
 	if not G then return true end
+	if self.bv and (action.x or action.screen_x) then
+		local vx, vy = layout.to_virtual(self.bv.L, action.screen_x or action.x, action.screen_y or action.y)
+		self.pointer = self.pointer or {}
+		self.pointer.x, self.pointer.y = vx, vy
+		if action.pressed or action_id == nil then self.pointer.live = true end
+		if action.released then self.pointer.live = false end
+	end
+	if app_state.paused or not action.pressed then return true end
 
 	if self.btn_to_battle and gui.pick_node(self.btn_to_battle, action.x, action.y) then
 		if #self.selected == 4 then
@@ -345,10 +409,20 @@ function on_input(self, action_id, action)
 				table.remove(self.selected, idx)
 				if self.golden_slot == idx then self.golden_slot = nil end
 				if self.golden_slot and self.golden_slot > idx then self.golden_slot = self.golden_slot - 1 end
+				motion.juice(c.body, 0.04, 3, -1)
 			elseif #self.selected < 4 then
 				self.selected[#self.selected + 1] = id
+				self.just_added = #self.selected
+				motion.juice(c.body, 0.07, 4, 1)
+			else
+				motion.juice(c.body, 0.02, 7, 1) -- отряд полон
+				return true
 			end
-			update_card_marks(self)
+			-- перестраиваем полосу отряда, карточки сохраняют своё движение
+			local bodies = {}
+			for hid, cc in pairs(self.cards) do bodies[hid] = cc.body end
+			rebuild(self)
+			for hid, cc in pairs(self.cards) do if bodies[hid] then cc.body = bodies[hid] end end
 			return true
 		end
 	end

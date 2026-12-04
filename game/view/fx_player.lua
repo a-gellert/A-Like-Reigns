@@ -4,7 +4,7 @@ local layout = require("game.view.layout")
 local board_view = require("game.view.board_view")
 local hand_view = require("game.view.hand_view")
 local cards = require("game.core.cards")
-local i18n = require("game.platform.i18n")
+local motion = require("game.view.motion")
 local app_state = require("game.app_state")
 local beacon = require("game.platform.beacon")
 local TIMING = require("game.view.fx_timing")
@@ -20,6 +20,14 @@ local C = {
 	purple = vmath.vector4(0.75, 0.45, 1.0, 1),
 	clear = vmath.vector4(0, 0, 0, 0),
 }
+
+local function new_box(parent, x, y, w, h, color)
+	local n = gui.new_box_node(vmath.vector3(x, y, 0), vmath.vector3(w, h, 0))
+	gui.set_pivot(n, gui.PIVOT_CENTER)
+	if color then gui.set_color(n, color) end
+	gui.set_parent(n, parent)
+	return n
+end
 
 local function new_sprite(parent, atlas, image, x, y, w, h)
 	local n = gui.new_box_node(vmath.vector3(x, y, 0), vmath.vector3(w, h, 0))
@@ -143,6 +151,32 @@ local function banner(self, text, color, token, dur)
 		if not alive(self, token) then return end
 		if panel then gui.delete_node(panel) end
 		if n then gui.delete_node(n) end
+	end)
+end
+
+-- Плашка без текста: цветная полоса через экран и значок по центру, влетает с отскоком.
+local function banner_icon(self, atlas, image, color, token, dur)
+	if not alive(self, token) then return end
+	local L = self.bv.L
+	local cx, cy = L.vw * 0.5, L.vh * 0.5 + 40
+	dur = dur or TIMING.turn
+	local band = new_box(self.bv.root, cx, cy, L.vw * 1.2, 120, vmath.vector4(color.x * 0.35, color.y * 0.35, color.z * 0.35, 0))
+	gui.set_scale(band, vmath.vector3(1, 0.1, 1))
+	gui.animate(band, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTBACK, 0.18)
+	gui.animate(band, "color.w", 0.82, gui.EASING_OUTQUAD, 0.12)
+	local glow = new_sprite(self.bv.root, "ui", "fx_glow", cx, cy, 300, 300)
+	gui.set_color(glow, vmath.vector4(color.x, color.y, color.z, 0.55))
+	local icon = new_sprite(self.bv.root, atlas, image, cx - 160, cy, 132, 132)
+	gui.set_scale(icon, vmath.vector3(0.2, 0.2, 1))
+	gui.animate(icon, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTBACK, 0.3)
+	gui.animate(icon, "position.x", cx, gui.EASING_OUTQUAD, 0.25)
+	gui.animate(icon, "position.x", cx + 160, gui.EASING_INQUAD, 0.2, dur - 0.2)
+	for _, n in ipairs({ band, glow, icon }) do
+		gui.animate(n, "color.w", 0, gui.EASING_INQUAD, 0.2, dur - 0.2)
+	end
+	timer.delay(dur, false, function()
+		if not alive(self, token) then return end
+		for _, n in ipairs({ band, glow, icon }) do gui.delete_node(n) end
 	end)
 end
 
@@ -277,14 +311,10 @@ function H.BURN(self, e, token)
 			if alive(self, token) and fx then gui.delete_node(fx) end
 		end)
 	end
-	if c then
-		gui.animate(c.root, "position.y", c.y + 26, gui.EASING_OUTQUAD, 0.3)
-		timer.delay(0.3, false, function()
-			if alive(self, token) and c.root then
-				gui.delete_node(c.root)
-				c.root = nil
-			end
-		end)
+	if c and c.body then
+		-- карта взлетает и тает (движение — в hand_view.update)
+		c.playing = { x = c.x, y = c.y + 90, t = 0 }
+		motion.juice(c.body, 0.06, 6, 1)
 	end
 	return TIMING.death.burn
 end
@@ -292,15 +322,31 @@ end
 function H.DRAW(self, e, token)
 	local bv = self.bv
 	local d = bv.S.deck
-	local hand = bv.S.hand
-	local n = new_sprite(bv.root, "ui", "card_back", d.x, d.y, 52, 72)
-	gui.set_color(n, vmath.vector4(1, 1, 1, 0.9))
-	gui.animate(n, "position", vmath.vector3(hand.x, hand.y + 40, 0), gui.EASING_OUTQUAD, TIMING.draw)
-	gui.animate(n, "scale", vmath.vector3(0.7, 0.7, 1), gui.EASING_OUTQUAD, TIMING.draw)
+	if e.side == "A" then
+		-- рука перестраивается из итогового state: новые карты вылетают из колоды на пружинах
+		local fx = self.fx
+		if fx and not fx.hand_built then
+			fx.hand_built = true
+			timer.delay(0.12, false, function()
+				if not alive(self, token) then return end
+				hand_view.build(self, bv.L, app_state.match)
+				self.input_locked = true -- очередь ещё идёт
+			end)
+		end
+		gui.set_scale(bv.deck.back, vmath.vector3(1.12, 1.12, 1))
+		gui.animate(bv.deck.back, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTBACK, 0.2)
+		return TIMING.draw * 0.5
+	end
+	local eh = bv.enemy_hand
+	local n = new_sprite(bv.root, "ui", "card_back", d.x, d.y, 34, 48)
+	if eh then
+		gui.set_position(n, vmath.vector3(eh.x, eh.y - 120, 0))
+		gui.animate(n, "position", vmath.vector3(eh.x, eh.y, 0), gui.EASING_OUTQUAD, TIMING.draw)
+	end
 	timer.delay(TIMING.draw, false, function()
 		if alive(self, token) and n then gui.delete_node(n) end
 	end)
-	return TIMING.draw
+	return TIMING.draw * 0.6
 end
 
 function H.SHUFFLE(self, e, token)
@@ -310,8 +356,8 @@ function H.SHUFFLE(self, e, token)
 end
 
 function H.TURN(self, e, token)
-	local text = e.side == "A" and i18n.t("your_turn") or i18n.t("enemy_turn")
-	banner(self, text, e.side == "A" and C.blue or C.red, token, TIMING.turn)
+	banner_icon(self, "heroes", e.side == "A" and "cmdr_player" or "cmdr_goblin",
+		e.side == "A" and C.blue or C.red, token, TIMING.turn)
 	return TIMING.turn
 end
 
@@ -326,8 +372,8 @@ function H.SIDE_BUFF(self, e, token)
 end
 
 function H.WIN(self, e, token)
-	local text = e.side == "A" and i18n.t("victory") or i18n.t("defeat")
-	banner(self, text, e.side == "A" and C.yellow or C.red, token, TIMING.win)
+	banner_icon(self, "ui", e.side == "A" and "ic_crown" or "skull",
+		e.side == "A" and C.yellow or C.red, token, TIMING.win)
 	return TIMING.win
 end
 

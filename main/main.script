@@ -126,8 +126,15 @@ function on_message(self, message_id, message, sender)
 			if stage_no <= 1 then show_draft() else show_hub(stage_no) end
 		else
 			save_progress()
-			print("[main] defeat stage " .. tostring(stage_no) .. " -> retry draft")
-			show_draft()
+			local stage = stages_db.stages[stage_no]
+			if stage and stage.player_heroes then
+				-- бой с фиксированным отрядом (обучение): драфт ничего не меняет — сразу заново
+				print("[main] defeat stage " .. tostring(stage_no) .. " -> restart")
+				start_battle(stage_no)
+			else
+				print("[main] defeat stage " .. tostring(stage_no) .. " -> retry draft")
+				show_draft()
+			end
 		end
 	elseif message_id == hash("draft_done") then
 		local p = app_state.progress

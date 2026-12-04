@@ -23,6 +23,9 @@ images {
   image: "/assets/gen/ui/card_magic.png"
 }
 images {
+  image: "/assets/gen/ui/card_shadow.png"
+}
+images {
   image: "/assets/gen/ui/card_spell.png"
 }
 images {
@@ -45,6 +48,12 @@ images {
 }
 images {
   image: "/assets/gen/ui/fx_flame.png"
+}
+images {
+  image: "/assets/gen/ui/fx_glow.png"
+}
+images {
+  image: "/assets/gen/ui/fx_halo.png"
 }
 images {
   image: "/assets/gen/ui/fx_ring.png"
@@ -71,6 +80,12 @@ images {
   image: "/assets/gen/ui/ic_check.png"
 }
 images {
+  image: "/assets/gen/ui/ic_coin.png"
+}
+images {
+  image: "/assets/gen/ui/ic_crown.png"
+}
+images {
   image: "/assets/gen/ui/ic_draw.png"
 }
 images {
@@ -83,6 +98,9 @@ images {
   image: "/assets/gen/ui/ic_fist.png"
 }
 images {
+  image: "/assets/gen/ui/ic_flag.png"
+}
+images {
   image: "/assets/gen/ui/ic_hand.png"
 }
 images {
@@ -92,10 +110,19 @@ images {
   image: "/assets/gen/ui/ic_ice.png"
 }
 images {
+  image: "/assets/gen/ui/ic_next.png"
+}
+images {
   image: "/assets/gen/ui/ic_pierce.png"
 }
 images {
   image: "/assets/gen/ui/ic_poison.png"
+}
+images {
+  image: "/assets/gen/ui/ic_refresh.png"
+}
+images {
+  image: "/assets/gen/ui/ic_retry.png"
 }
 images {
   image: "/assets/gen/ui/ic_shield.png"
@@ -105,6 +132,12 @@ images {
 }
 images {
   image: "/assets/gen/ui/ic_sword.png"
+}
+images {
+  image: "/assets/gen/ui/ic_swords.png"
+}
+images {
+  image: "/assets/gen/ui/ic_up.png"
 }
 images {
   image: "/assets/gen/ui/ic_video.png"

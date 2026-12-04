@@ -1,9 +1,10 @@
 -- Отрисовка стола боя из состояния матча. Все позиции — из layout.slots(L).
 -- build создаёт ноды один раз, sync обновляет цифры/состояния без пересоздания.
 -- Ключи нод: "A1".."A4", "B1".."B4" (герои), "A0"/"B0" (Командиры).
-local cards = require("game.core.cards")
+-- Слот: group (позиция; её анимирует fx_player — рывок, тряска) → body (реакция на курсор:
+-- подъём, масштаб, наклон, встряска) → рамка, портрет, сердце и т. д.
 local rules = require("game.core.rules")
-local i18n = require("game.platform.i18n")
+local motion = require("game.view.motion")
 local T = require("game.data.tuning")
 
 local M = {}
@@ -91,7 +92,10 @@ local function build_hero(bv, S, side, index)
 	local is_ally = side == "A"
 	local heart_size = math.floor(h * 0.17)
 
-	local group = new_box(bv.root, center.x, center.y, 1, 1, vmath.vector4(0, 0, 0, 0))
+	local outer = new_box(bv.root, center.x, center.y, 1, 1, vmath.vector4(0, 0, 0, 0))
+	local shadow = new_sprite(outer, "ui", "card_shadow", 3, -8, w * 1.24, h * 1.2)
+	gui.set_color(shadow, vmath.vector4(1, 1, 1, 0.35))
+	local group = new_box(outer, 0, 0, 1, 1, vmath.vector4(0, 0, 0, 0))
 	local frame = new_sprite(group, "ui", is_ally and "slot_ally" or "slot_enemy", 0, 0, w, h)
 	local ps = math.min(w - 34, h - 50)
 	local portrait = new_sprite(group, "heroes", is_ally and "paladin" or "goblin_brute", 0, 4, ps, ps)
@@ -116,7 +120,8 @@ local function build_hero(bv, S, side, index)
 	local star = new_sprite(group, "ui", "ic_star", 0, -h / 2 + 24, 26, 26)
 
 	bv.slots[key] = {
-		key = key, side = side, index = index, group = group,
+		key = key, side = side, index = index, group = outer, body = group, shadow = shadow,
+		hs = motion.preset("ui", 0), ks = motion.preset("kick_s", 0), kr = motion.preset("kick_r", 0),
 		frame = frame, portrait = portrait, role = role,
 		heart = heart, hp = hp, shield = shield, shield_text = shield_text,
 		statuses = statuses, star = star,
@@ -131,7 +136,10 @@ local function build_commander(bv, S, side)
 	local w, h = pos.w, pos.h
 	local key = side .. "0"
 	local is_ally = side == "A"
-	local group = new_box(bv.root, pos.x, pos.y, 1, 1, vmath.vector4(0, 0, 0, 0))
+	local outer = new_box(bv.root, pos.x, pos.y, 1, 1, vmath.vector4(0, 0, 0, 0))
+	local shadow = new_sprite(outer, "ui", "card_shadow", 3, -8, w * 1.24, h * 1.2)
+	gui.set_color(shadow, vmath.vector4(1, 1, 1, 0.35))
+	local group = new_box(outer, 0, 0, 1, 1, vmath.vector4(0, 0, 0, 0))
 	local frame = new_sprite(group, "ui", is_ally and "slot_ally" or "slot_enemy", 0, 0, w, h)
 	local ps = math.min(w - 30, h - 38)
 	local img = is_ally and "cmdr_player" or "cmdr_goblin"
@@ -151,7 +159,8 @@ local function build_commander(bv, S, side)
 	local poison = build_status(group, 0, h / 2 - 16, "ic_poison", 0)
 
 	bv.slots[key] = {
-		key = key, side = side, index = 0, group = group,
+		key = key, side = side, index = 0, group = outer, body = group, shadow = shadow,
+		hs = motion.preset("ui", 0), ks = motion.preset("kick_s", 0), kr = motion.preset("kick_r", 0),
 		frame = frame, portrait = portrait,
 		heart = heart, hp = hp, shield = shield, shield_text = shield_text,
 		statuses = { poison = poison },
@@ -171,7 +180,8 @@ local function build_energy(bv, S)
 		local x = e.x + (i - (T.energy + 1) / 2) * step
 		nodes[i] = new_sprite(bv.root, "ui", "crystal_on", x, e.y, crystal, crystal)
 	end
-	local text = new_text(bv.root, e.x, e.y - crystal * 0.95, "0/0", 0.62)
+	-- текст только при избытке энергии (Прилив маны): «+1»
+	local text = new_text(bv.root, e.x + (T.energy + 1) / 2 * step, e.y, "", 0.62)
 	bv.energy = { nodes = nodes, text = text, crystal = crystal }
 end
 
@@ -199,23 +209,33 @@ local function build_turn(bv, S)
 	bv.turn = { panel = panel, text = text, fury_panel = fury_panel, fire = fire, fury_text = fury_text }
 end
 
+-- Кнопки без подписей: значок говорит сам. Каждая — узел-кнопка внутри узла-пружины.
+local function make_button(bv, image, x, y, w, h)
+	local holder = new_box(bv.root, x, y, 1, 1, vmath.vector4(0, 0, 0, 0))
+	local halo = new_sprite(holder, "ui", "fx_halo", 0, 0, w * 1.55, h * 1.55)
+	gui.set_color(halo, vmath.vector4(0, 0, 0, 0))
+	local node = new_sprite(holder, "ui", image, 0, 0, w, h)
+	return {
+		holder = holder, node = node, halo = halo, w = w, h = h, x = x, y = y,
+		s = motion.preset("ui", 1), ks = motion.preset("kick_s", 0), enabled = true, halo_a = 0,
+	}
+end
+
 local function build_buttons(bv, S)
 	local e = S.end_turn
 	local r = e.r
-	local end_btn = new_sprite(bv.root, "ui", "btn_end_turn", e.x, e.y, r * 2, r * 2)
-	new_panel(bv.root, e.x, e.y + r + 18, 122, 26, C.badge)
-	new_text(bv.root, e.x, e.y + r + 18, i18n.t("end_turn"), 0.55)
+	local end_btn = make_button(bv, "btn_end_turn", e.x, e.y, r * 2, r * 2)
 
 	local m = S.mulligan
-	local mull = new_sprite(bv.root, "ui", "btn_mulligan", m.x, m.y, m.w, m.h)
-	local badge_x = m.x + m.w / 2 - 12
-	local badge_y = m.y - m.h / 2 + 12
-	new_sprite(bv.root, "ui", "cost_gem", badge_x, badge_y, 26, 26)
-	new_text(bv.root, badge_x, badge_y, tostring(T.mulligan_cost), 0.55)
-	new_panel(bv.root, m.x, m.y + m.h / 2 + 16, 100, 26, C.badge)
-	new_text(bv.root, m.x, m.y + m.h / 2 + 16, i18n.t("mulligan"), 0.55)
+	local mull = make_button(bv, "btn_mulligan", m.x, m.y, m.w, m.h)
+	local badge_x = m.w / 2 - 12
+	local badge_y = -m.h / 2 + 12
+	new_sprite(mull.holder, "ui", "cost_gem", badge_x, badge_y, 28, 28)
+	new_text(mull.holder, badge_x, badge_y, tostring(T.mulligan_cost), 0.55)
 
-	bv.buttons = { end_turn = end_btn, mulligan = mull }
+	bv.btn = { end_turn = end_btn, mulligan = mull }
+	-- совместимость: маяк и старый код читают bv.buttons.*
+	bv.buttons = { end_turn = end_btn.node, mulligan = mull.node }
 end
 
 function M.build(self, L, state)
@@ -337,12 +357,112 @@ local function sync_commander(u, c, side)
 		c.statuses and c.statuses.poison and c.statuses.poison.turns or 0)
 end
 
--- Поднять/опустить слот (прыжок владельца карты, тряска в T07).
+-- Поднять/опустить слот (владелец выбранной карты «готовится»): через пружину body.
 function M.raise_slot(self, key, dy)
 	local bv = self.bv
 	local u = bv and bv.slots[key]
-	if u and u.group then
-		gui.set_position(u.group, vmath.vector3(u.center.x, u.center.y + (dy or 0), 0))
+	if not u then return end
+	local was = u.raise or 0
+	u.raise = dy or 0
+	if u.raise > was then M.kick_slot(self, key) end
+end
+
+-- встряска слота: щелчок масштаба и покачивание
+function M.kick_slot(self, key, strength)
+	local bv = self.bv
+	local u = bv and bv.slots[key]
+	if not u or not u.ks then return end
+	motion.kick(u.ks, -(strength or 0.05) * 22)
+	motion.kick(u.kr, ((u.index or 0) % 2 == 0 and 1 or -1) * 3 * 20)
+end
+
+-- слот под стрелкой прицела (сильнее реагирует)
+function M.set_focus(self, key)
+	local bv = self.bv
+	if not bv then return end
+	if bv.focus ~= key and key then M.kick_slot(self, key, 0.04) end
+	bv.focus = key
+end
+
+-- ---------------------------------------------------------------- кнопки
+function M.set_buttons(self, flags)
+	local bv = self.bv
+	if not bv or not bv.btn then return end
+	for name, b in pairs(bv.btn) do
+		local on = flags[name] and true or false
+		if b.enabled ~= on then
+			b.enabled = on
+			gui.set_color(b.node, on and C.white or vmath.vector4(0.55, 0.55, 0.6, 1))
+		end
+	end
+	bv.hint_end = flags.hint_end and true or false
+end
+
+function M.button_hit(self, name, x, y)
+	local bv = self.bv
+	local b = bv and bv.btn and bv.btn[name]
+	return b and gui.pick_node(b.node, x, y) or false
+end
+
+function M.kick_button(self, name)
+	local bv = self.bv
+	local b = bv and bv.btn and bv.btn[name]
+	if b then motion.kick(b.ks, -0.09 * 22) end
+end
+
+-- ---------------------------------------------------------------- реакция на курсор
+local function slot_alive(state, u)
+	if not state then return false end
+	local side = state.sides[u.side]
+	if u.index == 0 then return side.commander.hp > 0 end
+	local h = side.heroes[u.index]
+	return h and h.alive or false
+end
+
+function M.update(self, dt, state)
+	local bv = self.bv
+	if not bv then return end
+	bv.t = (bv.t or 0) + dt
+	local p = self.hv and self.hv.pointer
+	local live = p and p.live
+	local under = live and M.slot_at(self, p.x, p.y)
+
+	for _, u in pairs(bv.slots) do
+		if u.body and u.hs then
+			local alive = slot_alive(state, u)
+			local target = 0
+			if alive and under == u then target = 1 end
+			if alive and bv.focus == u.key then target = 1.7 end
+			local hs = motion.step(u.hs, target + (u.raise or 0) / 20, dt)
+			local ks = motion.step(u.ks, 0, dt)
+			local kr = motion.step(u.kr, 0, dt)
+			local tilt = 0
+			if live and under == u then tilt = motion.clamp((p.x - u.center.x) / (u.w * 0.5), -1, 1) end
+			u.tilt = (u.tilt or 0) + (tilt - (u.tilt or 0)) * math.min(1, dt * 10)
+			local s = 1 + 0.045 * hs + ks
+			gui.set_scale(u.body, vmath.vector3(s * (1 - 0.03 * math.abs(u.tilt)), s, 1))
+			gui.set_position(u.body, vmath.vector3(0, 6 * hs, 0))
+			gui.set_rotation(u.body, vmath.vector3(0, 0, -u.tilt * 2.5 + kr))
+			if u.shadow then
+				gui.set_position(u.shadow, vmath.vector3(3 - u.tilt * 6, -8 - 5 * hs, 0))
+				gui.set_color(u.shadow, vmath.vector4(1, 1, 1, alive and 0.35 or 0.15))
+			end
+		end
+	end
+
+	for name, b in pairs(bv.btn or {}) do
+		-- наведение — по прямоугольнику в виртуальных координатах (кнопка не повёрнута)
+		local hover = live and math.abs(p.x - b.x) <= b.w * 0.5 and math.abs(p.y - b.y) <= b.h * 0.5 or false
+		local target = b.enabled and (hover and 1.08 or 1) or 0.95
+		local halo_target = 0
+		if name == "end_turn" and bv.hint_end then
+			target = target + 0.05 * math.sin(bv.t * 4.5)
+			halo_target = 0.45 + 0.25 * math.sin(bv.t * 4.5)
+		end
+		local s = motion.step(b.s, target, dt) + motion.step(b.ks, 0, dt)
+		gui.set_scale(b.holder, vmath.vector3(s, s, 1))
+		b.halo_a = b.halo_a + (halo_target - b.halo_a) * math.min(1, dt * 6)
+		gui.set_color(b.halo, vmath.vector4(0.55, 1, 0.6, b.halo_a))
 	end
 end
 
@@ -372,16 +492,22 @@ function M.sync(self, state)	local bv = self.bv
 	sync_commander(bv.slots.A0, state.sides.A.commander, "A")
 	sync_commander(bv.slots.B0, state.sides.B.commander, "B")
 
-	local side = state.sides[state.active] or state.sides.A
-	local energy = side.energy or 0
+	-- энергия и колода у портрета игрока — всегда игрока (в ход бота кристаллы гаснут)
+	local side = state.sides.A
+	local energy = (state.active == "A") and (side.energy or 0) or 0
 	for i, node in ipairs(bv.energy.nodes) do
 		local img = i <= energy and "crystal_on" or "crystal_off"
 		if bv.energy["img" .. i] ~= img then
 			gui.play_flipbook(node, img)
 			bv.energy["img" .. i] = img
+			if img == "crystal_off" then
+				gui.set_scale(node, vmath.vector3(1.35, 1.35, 1))
+				gui.animate(node, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTBACK, 0.25)
+			end
 		end
 	end
-	gui.set_text(bv.energy.text, math.min(energy, 99) .. "/" .. T.energy)
+	local extra = energy - T.energy
+	gui.set_text(bv.energy.text, extra > 0 and ("+" .. tostring(extra)) or "")
 
 	gui.set_text(bv.deck.count, tostring(#side.deck))
 	gui.set_text(bv.deck.discard_count, tostring(#side.discard))

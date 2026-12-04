@@ -112,6 +112,9 @@ function init(self)
 	self.on_revive = function(script)
 		script.second_wind_used = true
 		script.result = nil
+		-- rewarded остановил геймплей для Poki; бой продолжается — снова gameplay_start
+		script.poki_started = true
+		msg.post("#main", "gameplay_start")
 		board_view.sync(script, app_state.match)
 		hand_view.build(script, script.bv.L, app_state.match)
 		hand_view.update_buttons(script)
@@ -123,6 +126,7 @@ end
 
 function update(self, dt)
 	hand_view.update(self, dt)
+	board_view.update(self, dt, app_state.match)
 	tutorial_view.update(self, dt)
 end
 

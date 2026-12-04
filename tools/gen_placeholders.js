@@ -575,6 +575,77 @@ make('ui', 'ic_video', 64, 64, cv => {
   outlined(cv, rrect(32, 32, 50, 36, 8), solid(hex('#2a2140')), 3);
   cv.paint(poly([[26, 18], [26, 46], [46, 32]]), solid(WHITE));
 });
+
+// ---------------------------------------------------------------- ui: мягкие формы и иконки кнопок
+// Мягкая заливка: альфа плавно спадает от границы формы на ±blur пикселей (тени, блики).
+function softPaint(cv, shape, color, blur, alpha) {
+  const b = shape.bbox;
+  const x0 = Math.max(0, Math.floor(b[0] - blur)), y0 = Math.max(0, Math.floor(b[1] - blur));
+  const x1 = Math.min(cv.w - 1, Math.ceil(b[2] + blur)), y1 = Math.min(cv.h - 1, Math.ceil(b[3] + blur));
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const d = shape.d(x + 0.5, y + 0.5);
+      const t = clamp((d + blur) / (2 * blur), 0, 1);
+      const a = alpha * (1 - t * t * (3 - 2 * t));
+      if (a > 0.002) cv.blend(x, y, color[0], color[1], color[2], a);
+    }
+  }
+}
+function arc(cv, cx, cy, r, a0, a1, w, fill) {
+  const steps = Math.max(6, Math.ceil(Math.abs(a1 - a0) * r / 6));
+  for (let i = 0; i < steps; i++) {
+    const t0 = a0 + (a1 - a0) * i / steps, t1 = a0 + (a1 - a0) * (i + 1) / steps;
+    cv.paint(capsule(cx + Math.cos(t0) * r, cy + Math.sin(t0) * r, cx + Math.cos(t1) * r, cy + Math.sin(t1) * r, w), fill);
+  }
+}
+// тень карты: тёмный мягкий прямоугольник, под картой смещается при подъёме
+make('ui', 'card_shadow', 220, 290, cv => softPaint(cv, rrect(110, 145, 168, 232, 18), hex('#000000'), 20, 0.62));
+// блик: мягкое белое пятно, ездит по карте вслед за курсором
+make('ui', 'fx_glow', 128, 128, cv => softPaint(cv, circle(64, 64, 6), WHITE, 56, 1));
+// подсветка под картой/слотом
+make('ui', 'fx_halo', 128, 128, cv => softPaint(cv, rrect(64, 64, 84, 84, 18), WHITE, 20, 0.9));
+
+make('ui', 'ic_swords', 64, 64, cv => {
+  for (const m of [1, -1]) {
+    const X = (x) => 32 + (x - 32) * m;
+    cv.paint(capsule(X(14), 50, X(46), 16, 5), solid(hex('#dfe8f5')));
+    cv.paint(poly([[X(46), 16], [X(54), 8], [X(50), 20]]), solid(WHITE));
+    cv.paint(capsule(X(12), 44, X(22), 54, 4), solid(C.gold));
+    cv.paint(circle(X(12), 54, 4), solid(C.goldDark));
+  }
+});
+make('ui', 'ic_next', 64, 64, cv => {
+  outlined(cv, poly([[14, 24], [34, 24], [34, 12], [54, 32], [34, 52], [34, 40], [14, 40]]), solid(WHITE), 3);
+});
+make('ui', 'ic_retry', 64, 64, cv => {
+  arc(cv, 32, 33, 18, -0.6, 4.3, 5, solid(OUTLINE));
+  arc(cv, 32, 33, 18, -0.6, 4.3, 3, solid(WHITE));
+  outlined(cv, poly([[44, 6], [56, 24], [36, 24]]), solid(WHITE), 2);
+});
+make('ui', 'ic_refresh', 64, 64, cv => {
+  arc(cv, 32, 32, 18, 0.3, 2.7, 4, solid(WHITE));
+  arc(cv, 32, 32, 18, 3.4, 5.8, 4, solid(WHITE));
+  cv.paint(poly([[10, 26], [22, 26], [14, 38]]), solid(WHITE));
+  cv.paint(poly([[54, 38], [42, 38], [50, 26]]), solid(WHITE));
+});
+make('ui', 'ic_crown', 64, 64, cv => {
+  outlined(cv, poly([[10, 46], [10, 18], [22, 30], [32, 12], [42, 30], [54, 18], [54, 46]]), solid(C.gold), 3);
+  cv.paint(rrect(32, 46, 44, 8, 3), solid(C.goldDark));
+  cv.paint(circle(32, 32, 4), solid(C.red));
+});
+make('ui', 'ic_coin', 64, 64, cv => {
+  outlined(cv, circle(32, 32, 24), solid(C.gold), 3);
+  cv.paint(ring(32, 32, 16, 3), solid(C.goldDark));
+  cv.paint(rrect(32, 32, 6, 16, 2), solid(C.goldDark));
+  cv.paint(circle(24, 23, 5), withAlpha(WHITE, 0.55));
+});
+make('ui', 'ic_up', 64, 64, cv => {
+  outlined(cv, poly([[32, 8], [54, 32], [40, 32], [40, 54], [24, 54], [24, 32], [10, 32]]), solid(C.green), 3);
+});
+make('ui', 'ic_flag', 64, 64, cv => {
+  cv.paint(capsule(18, 8, 18, 58, 3), solid(hex('#d8cdb4')));
+  outlined(cv, poly([[20, 10], [54, 18], [20, 30]]), solid(C.red), 2);
+});
 make('ui', 'role_tank', 64, 64, cv => {
   outlined(cv, shieldShape(32, 33, 42, 48), solid(hex('#cfe4ff')), 3);
 });
@@ -684,8 +755,91 @@ function roleGlyph(cv, role, cx, cy, size, color) {
   }
 }
 
+// Символ героя вместо подписи: по силуэту героя узнают без текста.
+function heroGlyph(cv, id, cx, cy, s, col) {
+  const f = solid(col), dark = solid(hex('#1d1a26'));
+  const P = (x, y) => [cx + x * s, cy + y * s];
+  switch (id) {
+    case 'paladin':
+      cv.paint(shieldShape(cx, cy, s * 1.0, s * 1.15), f);
+      cv.paint(rrect(cx, cy, s * 0.14, s * 0.62, 3), dark);
+      cv.paint(rrect(cx, cy - s * 0.08, s * 0.46, s * 0.14, 3), dark);
+      break;
+    case 'golem':
+      cv.paint(rrect(cx, cy - s * 0.18, s * 0.66, s * 0.5, s * 0.1), f);
+      cv.paint(rrect(cx, cy + s * 0.32, s * 0.9, s * 0.42, s * 0.12), f);
+      cv.paint(rrect(cx - s * 0.16, cy - s * 0.22, s * 0.12, s * 0.08, 2), dark);
+      cv.paint(rrect(cx + s * 0.16, cy - s * 0.22, s * 0.12, s * 0.08, 2), dark);
+      break;
+    case 'berserker':
+      cv.paint(capsule(...P(0, -0.5), ...P(0, 0.55), s * 0.06), f);
+      cv.paint(poly([P(-0.05, -0.42), P(-0.5, -0.6), P(-0.42, -0.05), P(-0.05, -0.15)]), f);
+      cv.paint(poly([P(0.05, -0.42), P(0.5, -0.6), P(0.42, -0.05), P(0.05, -0.15)]), f);
+      break;
+    case 'warrior':
+      cv.paint(capsule(...P(0, 0.2), ...P(0, -0.55), s * 0.09), f);
+      cv.paint(poly([P(-0.09, -0.55), P(0, -0.72), P(0.09, -0.55)]), f);
+      cv.paint(capsule(...P(-0.3, 0.22), ...P(0.3, 0.22), s * 0.07), f);
+      cv.paint(capsule(...P(0, 0.22), ...P(0, 0.5), s * 0.07), f);
+      break;
+    case 'rogue':
+      cv.paint(ellipse(cx, cy - s * 0.18, s * 0.5, s * 0.17), f);
+      cv.paint(ellipse(cx - s * 0.2, cy - s * 0.18, s * 0.1, s * 0.06), dark);
+      cv.paint(ellipse(cx + s * 0.2, cy - s * 0.18, s * 0.1, s * 0.06), dark);
+      cv.paint(capsule(...P(-0.28, 0.6), ...P(0.22, 0.12), s * 0.06), f);
+      cv.paint(poly([P(0.18, 0.08), P(0.34, 0.02), P(0.28, 0.18)]), f);
+      break;
+    case 'bannerman':
+      cv.paint(capsule(...P(-0.32, -0.62), ...P(-0.32, 0.62), s * 0.05), f);
+      cv.paint(poly([P(-0.28, -0.6), P(0.5, -0.45), P(0.3, -0.25), P(0.5, -0.05), P(-0.28, -0.1)]), f);
+      break;
+    case 'pyromancer':
+      cv.paint(flameShape(cx, cy, s * 0.8, s * 1.1), f);
+      cv.paint(flameShape(cx, cy + s * 0.14, s * 0.36, s * 0.52), dark);
+      break;
+    case 'archer':
+      arc(cv, cx + s * 0.12, cy, s * 0.55, Math.PI * 0.55, Math.PI * 1.45, s * 0.06, f);
+      cv.paint(capsule(...P(-0.05, -0.52), ...P(-0.05, 0.52), s * 0.02), f);
+      cv.paint(capsule(...P(-0.5, 0), ...P(0.55, 0), s * 0.04), f);
+      cv.paint(poly([P(0.55, -0.1), P(0.72, 0), P(0.55, 0.1)]), f);
+      break;
+    case 'ice_mage':
+      for (let i = 0; i < 3; i++) {
+        const a = i * Math.PI / 3, dx = Math.cos(a) * s * 0.6, dy = Math.sin(a) * s * 0.6;
+        cv.paint(capsule(cx - dx, cy - dy, cx + dx, cy + dy, s * 0.06), f);
+        for (const k of [-1, 1]) {
+          const bx = cx + dx * 0.6 * k, by = cy + dy * 0.6 * k;
+          cv.paint(capsule(bx, by, bx + Math.cos(a + 1.1 * k) * s * 0.2, by + Math.sin(a + 1.1 * k) * s * 0.2, s * 0.04), f);
+          cv.paint(capsule(bx, by, bx + Math.cos(a - 1.1 * k + Math.PI) * s * -0.2, by + Math.sin(a - 1.1 * k + Math.PI) * s * -0.2, s * 0.04), f);
+        }
+      }
+      break;
+    case 'priestess':
+      cv.paint(ring(cx, cy - s * 0.46, s * 0.26, s * 0.07), f);
+      cv.paint(rrect(cx, cy + s * 0.12, s * 0.16, s * 0.8, 4), f);
+      cv.paint(rrect(cx, cy - s * 0.02, s * 0.56, s * 0.16, 4), f);
+      break;
+    case 'bard':
+      cv.paint(ellipse(cx - s * 0.22, cy + s * 0.42, s * 0.2, s * 0.15), f);
+      cv.paint(ellipse(cx + s * 0.32, cy + s * 0.3, s * 0.2, s * 0.15), f);
+      cv.paint(capsule(...P(-0.04, 0.42), ...P(-0.04, -0.5), s * 0.05), f);
+      cv.paint(capsule(...P(0.5, 0.3), ...P(0.5, -0.62), s * 0.05), f);
+      cv.paint(poly([P(-0.08, -0.56), P(0.55, -0.7), P(0.55, -0.48), P(-0.08, -0.34)]), f);
+      break;
+    case 'alchemist':
+      cv.paint(rrect(cx, cy - s * 0.45, s * 0.24, s * 0.3, 4), f);
+      cv.paint(poly([P(-0.12, -0.32), P(0.12, -0.32), P(0.48, 0.5), P(-0.48, 0.5)]), f);
+      cv.paint(poly([P(-0.3, 0.16), P(0.3, 0.16), P(0.42, 0.44), P(-0.42, 0.44)]), solid(hex('#7fe08a')));
+      cv.paint(circle(cx + s * 0.08, cy + s * 0.04, s * 0.06), solid(hex('#7fe08a')));
+      break;
+    default:
+      cv.paint(circle(cx, cy, s * 0.4), f);
+  }
+}
+
 function portrait(cv, opts) {
-  const { id, role, color, skin } = opts;
+  const { id, role, color } = opts;
+  const skin = opts.head ? opts : null;
   const bg = hex(color);
   cv.paint(rrect(128, 128, 256, 256, 0), solid(bg));
   // мягкая виньетка и «плечи»
@@ -705,12 +859,12 @@ function portrait(cv, opts) {
       cv.paint(rrect(128, 150, 46, 20, 6), solid(hex('#2a1a14')));
       for (let i = 0; i < 4; i++) cv.paint(poly([[110 + i * 12, 144], [116 + i * 12, 144], [113 + i * 12, 158]]), solid(WHITE));
     }
+    // у врагов — силуэт оружия роли на плече
+    roleGlyph(cv, role, 200, 200, 52, withAlpha(hex('#ffffff'), 0.5));
   } else {
-    roleGlyph(cv, role, 128, 108, 120, withAlpha(hex('#ffffff'), 0.55));
+    softPaint(cv, circle(128, 120, 70), hex('#ffffff'), 40, 0.16);
+    heroGlyph(cv, id, 128, 124, 150, [1, 1, 1, 0.92]);
   }
-  const label = id.replace(/_/g, '').slice(0, 2).toUpperCase();
-  drawText(cv, label, 128, 174, 6, WHITE, 'center');
-  drawText(cv, id.replace(/_/g, ' ').slice(0, 12), 128, 230, 2, withAlpha(hex('#ffffff'), 0.75), 'center');
 }
 
 for (const h of HEROES) {
@@ -740,8 +894,7 @@ make('heroes', 'cmdr_player', 256, 256, cv => {
   // щит-эмблема
   cv.paint(shieldShape(128, 180, 72, 80), solid(hex('#9fb6d8')));
   cv.paint(shieldShape(128, 180, 52, 58), solid(hex('#26406e')));
-  drawText(cv, 'P', 128, 150, 8, WHITE, 'center');
-  drawText(cv, 'COMMANDER', 128, 224, 2, withAlpha(WHITE, 0.8), 'center');
+  cv.paint(starShape(128, 182, 24, 10, 5), solid(C.gold));
 });
 
 make('heroes', 'cmdr_goblin', 256, 256, cv => {
@@ -758,8 +911,7 @@ make('heroes', 'cmdr_goblin', 256, 256, cv => {
   cv.paint(rrect(128, 56, 96, 12, 5), solid(C.redDark));
   cv.paint(rrect(128, 150, 52, 22, 6), solid(hex('#2a1a14')));
   for (let i = 0; i < 4; i++) cv.paint(poly([[108 + i * 14, 144], [116 + i * 14, 144], [112 + i * 14, 160]]), solid(WHITE));
-  drawText(cv, 'G', 128, 158, 8, WHITE, 'center');
-  drawText(cv, 'GOBLIN', 128, 226, 2, withAlpha(WHITE, 0.8), 'center');
+  cv.paint(ellipse(128, 236, 116, 50), withAlpha(hex('#000000'), 0.22));
 });
 
 // ---------------------------------------------------------------- background

@@ -18,7 +18,7 @@
 ## Commands
 
 ```powershell
-powershell -File tools/test.ps1                        # 50 юнит-тестов (core + view + meta)
+powershell -File tools/test.ps1                        # 60 юнит-тестов (core + view + meta)
 powershell -File tools/build.ps1                       # debug → bundle/web
 powershell -File tools/build.ps1 -Variant release      # release ≤ 5 МБ
 powershell -File tools/serve.ps1                       # http://127.0.0.1:8080/
@@ -45,7 +45,8 @@ powershell -File tools/sim.ps1 200 normal 1            # симулятор ба
 - `game/meta/` — `campaign.lua` (прогресс/награды/разблокировки/апгрейды), `draft.lua`
   (пул 8 с ролями), `progress.lua` (save/load, миграция `v`).
 - `game/view/` — `layout.lua` (канвас/слоты/ввод), `board_view.lua`, `hand_view.lua`
-  (drag/Tap-Tap/цели/дим), `fx_player.lua` + `fx_timing.lua`, `tutorial_view.lua`, `result_view.lua`.
+  (drag/Tap-Tap/цели/дим), `motion.lua` (пружины и встряски — ощущение карт и кнопок), `fx_player.lua` + `fx_timing.lua`,
+  `tutorial_view.lua`, `result_view.lua`.
 - `game/platform/` — `poki.lua` (SDK, без дублей, pause), `save.lua`, `i18n.lua`, `beacon.lua`.
 - `game/gui/` — `battle`, `draft`, `hub` (`.gui` + тонкие `.gui_script`).
 - `game/app_state.lua` — общий модуль состояния приложения (`shared_state = 1`).
@@ -72,7 +73,7 @@ powershell -File tools/sim.ps1 200 normal 1            # симулятор ба
 
 ## Testing
 
-- После правки ядра/меты: `tools/test.ps1` зелёный (29 core + 13 view + 8 meta).
+- После правки ядра/меты: `tools/test.ps1` зелёный (30 core + 22 view + 8 meta).
 - После правки экрана: `tools/smoke_all.ps1` (0 Lua/JS errors), скриншоты в `captures/smoke_all/`.
 - После правки баланса: `tools/sim.ps1` и запись в `docs/BALANCE.md`.
 - Маяк `window.__game` (только HTML5) — состояние для smoke: экран, ход, рука, слоты, кнопки.

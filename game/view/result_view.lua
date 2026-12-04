@@ -1,5 +1,4 @@
 -- Экран результата боя: победа/поражение, золото этапа, кнопка продолжения.
-local i18n = require("game.platform.i18n")
 local app_state = require("game.app_state")
 local poki = require("game.platform.poki")
 local match = require("game.core.match")
@@ -48,33 +47,45 @@ function M.show(self, state, stage, opts)
 	gui.set_pivot(root, gui.PIVOT_SW)
 
 	local cx, cy = L.vw * 0.5, L.vh * 0.5
-	local tall = opts.second_wind and 500 or 430
-	local panel = new_panel(root, cx, cy, 560, tall, vmath.vector4(0.12, 0.10, 0.16, 0.97))
-	new_panel(root, cx, cy + tall / 2 - 65, 520, 8, vmath.vector4(0.35, 0.28, 0.16, 1))
-
 	local victory = state.winner == "A"
-	new_text(root, cx, cy + 92, i18n.t(victory and "victory" or "defeat"), 1.8,
-		victory and vmath.vector4(1.0, 0.84, 0.30, 1) or vmath.vector4(0.95, 0.35, 0.30, 1))
-	if victory and stage then
-		new_text(root, cx, cy + 30, i18n.t("gold") .. " +" .. tostring(stage.gold or 0), 1.0,
-			vmath.vector4(0.96, 0.82, 0.42, 1))
-		local coin = new_sprite(root, "ui", "cost_gem", cx - 70, cy + 30, 34, 34)
-		gui.animate(coin, "position.y", cy + 74, gui.EASING_OUTQUAD, 0.7)
-		gui.animate(coin, "color.w", 0, gui.EASING_INQUAD, 0.7)
-	end
-	new_text(root, cx, cy - 22, i18n.t("stage", { n = app_state.stage_no }), 0.8,
-		vmath.vector4(0.72, 0.68, 0.76, 1))
+	local tall = opts.second_wind and 470 or 400
+	-- окно влетает с отскоком; всё содержимое — дети окна
+	local win = new_box(root, cx, cy, 1, 1, vmath.vector4(0, 0, 0, 0))
+	gui.set_scale(win, vmath.vector3(0.6, 0.6, 1))
+	gui.animate(win, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTBACK, 0.35)
+	new_panel(win, 0, 0, 440, tall, vmath.vector4(0.12, 0.10, 0.16, 0.97))
 
-	local btn = new_sprite(root, "ui", "btn_wide", cx, cy - 110, 300, 86)
+	-- главный значок: корона или череп, с ореолом
+	local top = tall / 2 - 92
+	local glow = new_sprite(win, "ui", "fx_glow", 0, top, 300, 300)
+	gui.set_color(glow, victory and vmath.vector4(1, 0.8, 0.3, 0.55) or vmath.vector4(0.9, 0.25, 0.2, 0.45))
+	local icon = new_sprite(win, "ui", victory and "ic_crown" or "skull", 0, top, 150, 150)
+	gui.set_scale(icon, vmath.vector3(0.2, 0.2, 1))
+	gui.animate(icon, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTBACK, 0.45, 0.12)
+
+	if victory and stage then
+		local gy = top - 112
+		local coin = new_sprite(win, "ui", "ic_coin", -36, gy, 52, 52)
+		new_text(win, 26, gy, "+" .. tostring(stage.gold or 0), 1.1, vmath.vector4(0.96, 0.82, 0.42, 1))
+		gui.set_scale(coin, vmath.vector3(0.2, 0.2, 1))
+		gui.animate(coin, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTBACK, 0.35, 0.35)
+	end
+
+	local by = -tall / 2 + (opts.second_wind and 170 or 80)
+	local btn = new_sprite(win, "ui", "btn_wide", 0, by, 220, 86)
 	gui.set_slice9(btn, vmath.vector4(18, 18, 18, 18))
-	new_text(root, cx, cy - 110, i18n.t(victory and "next_battle" or "retry"), 0.85,
-		vmath.vector4(1, 1, 1, 1))
+	if victory then gui.set_color(btn, vmath.vector4(0.55, 0.9, 0.6, 1)) end
+	new_sprite(win, "ui", victory and "ic_next" or "ic_retry", 0, by, 60, 60)
 
 	local second = nil
 	if opts.second_wind then
-		second = new_sprite(root, "ui", "btn_rewarded", cx, cy - 190, 300, 72)
+		-- rewarded: фиолетовая (не зелёная), значок видео, не крупнее основной
+		local sy = -tall / 2 + 70
+		second = new_sprite(win, "ui", "btn_rewarded", 0, sy, 220, 72)
 		gui.set_slice9(second, vmath.vector4(16, 16, 16, 16))
-		new_text(root, cx - 18, cy - 190, i18n.t("second_wind"), 0.75, vmath.vector4(1, 1, 1, 1))
+		new_sprite(win, "ui", "ic_video", -62, sy, 40, 40)
+		new_sprite(win, "ui", "heart_green", 12, sy, 40, 40)
+		new_text(win, 62, sy, "+6", 0.8, vmath.vector4(1, 1, 1, 1))
 	end
 
 	self.result = {

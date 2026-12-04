@@ -89,40 +89,70 @@ local function rebuild(self)
 	box(bv.root, L.vw * 0.5, L.vh * 0.5, L.vw, L.vh, vmath.vector4(0.03, 0.03, 0.06, 0.62))
 
 	panel(bv.root, G.cx, G.cy, G.w, G.h, vmath.vector4(0.12, 0.10, 0.16, 0.97))
-	text(bv.root, G.gold.x, G.gold.y, i18n.t("gold") .. ": " .. tostring(p.gold), 1.1, C.gold)
-	text(bv.root, G.cx, G.cy + G.h / 2 - 42, i18n.t("victory"), 1.2, C.gold)
+	-- золото: монета и число; заголовок — корона, без слов
+	local coin = sprite(bv.root, "ui", "ic_coin", G.gold.x - 50, G.gold.y, 60, 60)
+	self.gold_text = text(bv.root, G.gold.x + 26, G.gold.y, p.gold, 1.2, C.gold)
+	local crown = sprite(bv.root, "ui", "ic_crown", G.cx, G.cy + G.h / 2 - 50, 96, 96)
+	if self.fresh then
+		self.fresh = false
+		for _, n in ipairs({ coin, crown }) do
+			gui.set_scale(n, vmath.vector3(0.2, 0.2, 1))
+			gui.animate(n, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTBACK, 0.4)
+		end
+	end
+	if self.bump_gold then
+		self.bump_gold = false
+		gui.set_scale(self.gold_text, vmath.vector3(1.6, 1.6, 1))
+		gui.animate(self.gold_text, "scale", vmath.vector3(1.2, 1.2, 1), gui.EASING_OUTBACK, 0.3)
+	end
 
 	self.upgrade_buttons = {}
 	for i, slot in ipairs(campaign.spell_slots(p)) do
 		local y = G.row_y[i] or (G.cy - 30)
-		local x = G.cx - G.w / 2 + 70
-		sprite(bv.root, "ui", SPELL_ICON[slot.id] or "ic_star", x, y, 60, 60)
-		sprite(bv.root, "ui", "cost_gem", x + 58, y - 22, 34, 34)
-		text(bv.root, x + 58, y - 22, slot.lvl, 0.55)
+		local x = G.cx - G.w / 2 + 80
+		local icon = sprite(bv.root, "ui", SPELL_ICON[slot.id] or "ic_star", x, y, 72, 72)
+		-- уровень: столько же звёздочек-кристаллов, сколько уровней из 5
+		for k = 1, 5 do
+			local gem = sprite(bv.root, "ui", k <= slot.lvl and "crystal_on" or "crystal_off", x + 56 + k * 26, y, 24, 24)
+			if self.upgraded == slot.id and k == slot.lvl then
+				gui.set_scale(gem, vmath.vector3(2, 2, 1))
+				gui.animate(gem, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTBACK, 0.35)
+				gui.set_scale(icon, vmath.vector3(1.3, 1.3, 1))
+				gui.animate(icon, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTBACK, 0.35)
+			end
+		end
 
 		local cost = campaign.upgrade_cost(slot.id, slot.lvl)
 		local maxed = slot.lvl >= 5
 		local can = not maxed and p.gold >= cost
-		local btn = sprite(bv.root, "ui", "btn_wide", G.cx + G.w / 2 - 150, y, 230, 58)
+		local bx = G.cx + G.w / 2 - 110
+		local btn = sprite(bv.root, "ui", "btn_wide", bx, y, 170, 62)
 		gui.set_slice9(btn, vmath.vector4(16, 16, 16, 16))
-		gui.set_color(btn, can and C.white or C.grey)
-		text(bv.root, G.cx + G.w / 2 - 150, y,
-			i18n.t("upgrade") .. (maxed and "" or (" " .. tostring(cost))), 0.62,
-			can and C.white or C.grey)
+		gui.set_color(btn, can and vmath.vector4(0.55, 0.9, 0.6, 1) or C.grey)
+		if maxed then
+			sprite(bv.root, "ui", "ic_star", bx, y, 40, 40)
+		else
+			sprite(bv.root, "ui", "ic_up", bx - 46, y, 36, 36)
+			sprite(bv.root, "ui", "ic_coin", bx + 2, y, 30, 30)
+			text(bv.root, bx + 40, y, cost, 0.62, can and C.white or vmath.vector4(0.8, 0.8, 0.85, 1))
+		end
 		self.upgrade_buttons[slot.id] = btn
 	end
+	self.upgraded = nil
 
-	self.btn_next = sprite(bv.root, "ui", "btn_wide", G.next.x, G.next.y, 340, 84)
+	self.btn_next = sprite(bv.root, "ui", "btn_wide", G.next.x, G.next.y, 240, 84)
 	gui.set_slice9(self.btn_next, vmath.vector4(18, 18, 18, 18))
 	gui.set_color(self.btn_next, vmath.vector4(0.45, 0.85, 0.55, 1))
-	text(bv.root, G.next.x, G.next.y, i18n.t("next_battle"), 0.82)
+	sprite(bv.root, "ui", "ic_next", G.next.x, G.next.y, 60, 60)
 
 	local stage = stages_db.stages[app_state.hub_stage or p.stage]
 	self.btn_double = nil
 	if stage and stage.boss and not self.double_used then
-		self.btn_double = sprite(bv.root, "ui", "btn_rewarded", G.double.x, G.double.y, 300, 72)
+		self.btn_double = sprite(bv.root, "ui", "btn_rewarded", G.double.x, G.double.y, 200, 72)
 		gui.set_slice9(self.btn_double, vmath.vector4(16, 16, 16, 16))
-		text(bv.root, G.double.x, G.double.y, i18n.t("double_gold"), 0.7)
+		sprite(bv.root, "ui", "ic_video", G.double.x - 52, G.double.y, 38, 38)
+		sprite(bv.root, "ui", "ic_coin", G.double.x + 4, G.double.y, 34, 34)
+		text(bv.root, G.double.x + 50, G.double.y, "x2", 0.8)
 	end
 
 	beacon.screen("hub", {
@@ -153,6 +183,7 @@ function on_message(self, message_id, message, sender)
 			self.stage_no = stage_key
 			self.double_used = false
 		end
+		self.fresh = true
 		rebuild(self)
 	elseif message_id == hash("resized") then
 		rebuild(self)
@@ -171,6 +202,8 @@ function on_input(self, action_id, action)
 		if gui.pick_node(btn, action.x, action.y) then
 			local ok = campaign.upgrade(p, spell_id)
 			if ok then
+				self.upgraded = spell_id
+				self.bump_gold = true
 				progress_model.save(p)
 				rebuild(self)
 			end
@@ -184,6 +217,7 @@ function on_input(self, action_id, action)
 			local stage = stages_db.stages[app_state.hub_stage or p.stage]
 			p.gold = p.gold + ((stage and stage.gold) or 0)
 			self.double_used = true
+			self.bump_gold = true
 			progress_model.save(p)
 			rebuild(self)
 		end)

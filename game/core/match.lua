@@ -217,9 +217,19 @@ function M.revive(state, side, hp)
 	c.hp = math.min(hp or 6, c.max_hp or (hp or 6))
 	c.shield = 0
 	c.statuses = {}
-	state.active = side
-	state.sides[side].energy = T.energy
-	return true
+	-- Командир погиб посреди чужого хода: тот ход честно завершается (пассивки конца хода,
+	-- истечение статусов, сброс бонуса хода), затем у возрождённой стороны начинается
+	-- обычный ход — новый номер, энергия, сброс счётчиков Обмена, добор.
+	local ctx = { state = state, events = {} }
+	local other = util.other(side)
+	if state.active == other then
+		triggers.turn_end(ctx, other)
+		state.sides[other].turn_bonus = 0
+	end
+	state.sides[side].turn_bonus = 0
+	if state.phase == "over" then return true, ctx.events end
+	start_turn(ctx, side)
+	return true, ctx.events
 end
 
 function M.preview(state, cmd)

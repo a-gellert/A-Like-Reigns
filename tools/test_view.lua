@@ -172,5 +172,94 @@ test("save: roundtrip, битые данные и отсутствие sys", fun
 	eq(save.save({}), false)
 end)
 
+-- ---------------------------------------------------------------- motion
+local motion = require("game.view.motion")
+
+local function run(s, target, frames, dt)
+	local peak = s.x
+	for _ = 1, frames do
+		motion.step(s, target, dt or 1 / 60)
+		if s.x > peak then peak = s.x end
+	end
+	return peak
+end
+
+test("motion: пружина доезжает до цели и успокаивается", function()
+	local s = motion.preset("hand", 0)
+	run(s, 200, 120)
+	near(s.x, 200, 0.05, "x")
+	truthy(motion.settled(s, 200, 0.05), "скорость ~0")
+end)
+
+test("motion: карта в руке перелетает на 3–20 % — «вес», а не ease", function()
+	local s = motion.preset("hand", 0)
+	local peak = run(s, 100, 90)
+	truthy(peak > 103, "перелёт есть, peak=" .. peak)
+	truthy(peak < 120, "перелёт умеренный, peak=" .. peak)
+end)
+
+test("motion: z = 1 — без перелёта", function()
+	local s = motion.spring(4, 1.0, 0, 0)
+	local peak = run(s, 100, 120)
+	truthy(peak <= 100.01, "peak=" .. peak)
+end)
+
+test("motion: под пальцем догоняет за ~0,25 с", function()
+	local s = motion.preset("drag", 0)
+	run(s, 100, 15)
+	truthy(math.abs(s.x - 100) < 12, "через 15 кадров рядом: " .. s.x)
+end)
+
+test("motion: устойчива при рывке FPS (dt = 0.5 с)", function()
+	local s = motion.preset("drag", 0)
+	for _ = 1, 10 do motion.step(s, 100, 0.5) end
+	truthy(s.x == s.x and math.abs(s.x - 100) < 1, "не разлетелась: " .. tostring(s.x))
+end)
+
+test("motion: встряска сжимает, пружинит и затухает", function()
+	local b = motion.body(0, 0)
+	motion.juice(b, 0.06, 4)
+	local t = { x = 0, y = 0 }
+	local min_s, max_s, max_r = 1, 1, 0
+	for _ = 1, 90 do
+		motion.update(b, t, 1 / 60)
+		local _, _, rot, sx = motion.pose(b)
+		min_s = math.min(min_s, sx); max_s = math.max(max_s, sx)
+		max_r = math.max(max_r, math.abs(rot))
+	end
+	truthy(min_s < 0.97, "было сжатие: " .. min_s)
+	truthy(max_s > 1.005, "был отскок: " .. max_s)
+	truthy(max_r > 2 and max_r < 8, "покачивание ~4°: " .. max_r)
+	local _, _, rot, sx = motion.pose(b)
+	near(sx, 1, 0.005, "масштаб вернулся")
+	near(rot, 0, 0.2, "поворот вернулся")
+end)
+
+test("motion: карта клонится по ходу движения и выпрямляется", function()
+	local b = motion.body(0, 0)
+	motion.set_mode(b, true)
+	local _, _, r_right
+	for _ = 1, 6 do motion.update(b, { x = 400, y = 0 }, 1 / 60) end
+	_, _, r_right = motion.pose(b)
+	truthy(r_right < -3, "едет вправо — низ отстаёт, карта клонится по часовой: " .. r_right)
+	for _ = 1, 120 do motion.update(b, { x = 400, y = 0 }, 1 / 60) end
+	local _, _, r_rest = motion.pose(b)
+	near(r_rest, 0, 0.3, "стоит — прямо")
+end)
+
+test("motion: наклон к курсору укорачивает карту по оси наклона", function()
+	local b = motion.body(0, 0)
+	for _ = 1, 120 do motion.update(b, { x = 0, y = 0, tilt_x = 1, tilt_y = 0 }, 1 / 60) end
+	local _, _, _, sx, sy, tx = motion.pose(b)
+	near(tx, 1, 0.01)
+	truthy(sx < sy, "sx=" .. sx .. " sy=" .. sy)
+end)
+
+test("motion: веер симметричен, центр прямо", function()
+	near(motion.fan(1, 5), -motion.fan(5, 5), 1e-9)
+	eq(motion.fan(3, 5), 0)
+	eq(motion.fan(1, 1), 0)
+end)
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

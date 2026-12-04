@@ -410,5 +410,26 @@ test("revive: снимает winner, phase main, Командир 6 HP, ход �
 	eq(match.revive(s, "A", 6), false, "только из завершённого боя")
 end)
 
+test("revive: прерванный ход врага завершён, у игрока новый ход с Обменом и добором", function()
+	local s = new_match({ "warrior", "rogue", "pyromancer", "bard" }, { "bard", "warrior", "priestess", "golem" })
+	play(s, "A", "warrior_1", R("B", 2), true)  -- A сыграл карту в свой ход
+	end_turn(s)                                 -- ход B
+	s.sides.B.turn_bonus = 1                    -- Бард B усилил свой ход
+	s.sides.A.hand = {}                         -- рука A пуста
+	local turn_before = s.turn
+	s.sides.A.commander.hp = 0; s.phase = "over"; s.winner = "B"
+	local ok, events = match.revive(s, "A", 6)
+	eq(ok, true)
+	eq(s.active, "A")
+	eq(s.turn, turn_before + 1, "новый номер хода")
+	eq(s.sides.B.turn_bonus, 0, "бонус хода врага не переживает его ход")
+	eq(s.sides.A.cards_played, 0)
+	eq(s.sides.A.mulligan_used, false)
+	truthy(#s.sides.A.hand >= 3, "добор при пустой руке: " .. #s.sides.A.hand)
+	truthy(type(events) == "table" and #events > 0, "события для визуала")
+	local ok2, why = match.apply(s, { t = "MULLIGAN", side = "A", hand_uids = { s.sides.A.hand[1] } })
+	eq(ok2, true, "Обмен доступен: " .. tostring(why))
+end)
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
