@@ -14,8 +14,13 @@ const path = require('path');
 const http = require('http');
 const { spawn } = require('child_process');
 
-const [, , BUNDLE, OUT, ...rest] = process.argv;
-if (!BUNDLE || !OUT) {
+const [, , BUNDLE, OUT_ARG, ...rest] = process.argv;
+let OUT = OUT_ARG;
+if (!OUT || OUT.startsWith('--')) {
+  if (OUT) rest.unshift(OUT);
+  OUT = 'captures/smoke';
+}
+if (!BUNDLE || BUNDLE.startsWith('--')) {
   console.error('usage: node tools/web_smoke.js <bundle_dir> <out_dir> [--size=WxH] [--steps=...]');
   process.exit(2);
 }
