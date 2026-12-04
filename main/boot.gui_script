@@ -1,0 +1,52 @@
+-- Boot screen (T01): dark background and the game title.
+-- T02 replaces this with the adaptive test canvas (layout.lua).
+
+local function build(self)
+	local w, h = window.get_size()
+	if not w or w <= 0 or h <= 0 then w, h = 720, 1280 end
+
+	-- Oversized backdrop anchored to the bottom-left scene corner so the screen is
+	-- covered on any aspect ratio, even before layout.lua exists.
+	local bg = gui.new_box_node(vmath.vector3(0, 0, 0), vmath.vector3(8192, 8192, 0))
+	gui.set_pivot(bg, gui.PIVOT_SW)
+	gui.set_color(bg, vmath.vector4(0.09, 0.08, 0.13, 1))
+
+	local cx, cy = w * 0.5, h * 0.5
+
+	local title = gui.new_text_node(vmath.vector3(cx, cy + 40, 0), "Duel 4x4")
+	gui.set_font(title, "main")
+	gui.set_pivot(title, gui.PIVOT_CENTER)
+	gui.set_color(title, vmath.vector4(0.95, 0.83, 0.42, 1))
+	gui.set_scale(title, vmath.vector3(2.6, 2.6, 1))
+	gui.set_size(title, vmath.vector3(700, 90, 0))
+
+	local version = gui.new_text_node(vmath.vector3(cx, cy - 60, 0), "v0.1")
+	gui.set_font(version, "main")
+	gui.set_pivot(version, gui.PIVOT_CENTER)
+	gui.set_color(version, vmath.vector4(0.62, 0.58, 0.70, 1))
+
+	self.nodes = { bg = bg, title = title, version = version }
+end
+
+function init(self)
+	msg.post(".", "acquire_input_focus")
+	build(self)
+end
+
+function final(self)
+	-- nodes are destroyed with the component
+end
+
+function update(self, dt)
+end
+
+function on_input(self, action_id, action)
+end
+
+function on_message(self, message_id, message, sender)
+end
+
+function on_reload(self)
+	gui.delete_node(self.nodes.bg)
+	build(self)
+end
