@@ -1,18 +1,40 @@
-# Poki Game Template
+# Duel 4×4
 
-Template project for HTML5 games on [Poki](https://poki.com/). This project is configured specifically for HTML5 games released on Poki. The project has the latest version of Poki SDK added as a *game.project* dependency.
+Пошаговый карточный баттлер «4 на 4» для HTML5 / Poki: 12 героев, заклинания Командира,
+кампания 1–10, драфт, хаб и сохранение. Портрет 720×1280 и ландшафт 1600×900.
 
-Note: When you beging working on your own Poki game it is recommended to lock which version of the Poki SDK you are using to ensure that your game runs without problems. Pick a Poki SDK version from the [list of releases](https://github.com/defold/extension-poki-sdk/releases) and update the Dependencies field in *game.project* to use this version.
+Сделано на Defold 1.14 (Lua 5.1), ядро боя — чистый Lua без Defold API (детерминированный RNG,
+тесты и симулятор в LuaJIT).
 
+## Быстрый старт
 
-## Poki
+```powershell
+powershell -File tools/build.ps1            # debug-сборка → bundle/web
+powershell -File tools/serve.ps1            # http://127.0.0.1:8080/
+```
 
-[Poki](https://poki.com/) is an online playground where players and game developers come together to play and create. The games on Poki are created by a diverse global game developer community.
+Release и zip для Poki Inspector:
 
-Head over to the [Defold Poki SDK documentation](https://defold.com/extension-poki-sdk/) and the [Poki for Developers page](https://developers.poki.com/) to learn how integrate the Poki SDK in your game and how to join the Poki developer community.
+```powershell
+powershell -File tools/build.ps1 -Variant release
+powershell -File tools/package.ps1          # dist/duel4x4-web.zip
+```
 
+## Проверки
 
+```powershell
+powershell -File tools/test.ps1             # 50 юнит-тестов
+powershell -File tools/smoke.ps1 -Size 720x1280 -Steps "wait:6;shot:boot"
+powershell -File tools/smoke_all.ps1        # полный smoke (debug-сборка)
+powershell -File tools/sim.ps1 200 normal 1 # баланс
+```
 
-## Defold for HTML5
+## Документы
 
-Learn more about HTML5 game development using Defold in the [official Defold documentation](https://defold.com/manuals/html5/). Pay extra attention to the [section on how to optimize your Defold game for HTML5](https://defold.com/manuals/html5/#optimizations).
+- `docs/TEST_GUIDE.md` — как играть и что проверять.
+- `docs/ARCHITECTURE.md` — устройство ядра, экранов, сохранения и Poki.
+- `docs/VISUAL.md` — визуальная спецификация.
+- `docs/BALANCE.md` — баланс (решение владельца).
+- `docs/PLAN.md` — порядок работ.
+
+Графика — процедурные заглушки (`node tools/gen_placeholders.js`), звука пока нет (`TODO(owner)`).

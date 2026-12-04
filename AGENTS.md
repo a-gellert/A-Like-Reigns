@@ -7,34 +7,72 @@
 ## Project facts
 
 - Engine: Defold 1.14, Lua 5.1 (HTML5) / LuaJIT (десктоп), `shared_state = 1`.
-- Target: HTML5 / Poki, затем CrazyGames и P2P (V2). Бандл 3–5 МБ.
-- Ориентации: портрет 720×1280 и ландшафт 1600×900 (виртуальный канвас).
-- Языки (план): en, ru, pt, tr. Ключи — `game/platform/i18n.lua` (M5).
-- Зависимости: только Poki SDK (тег 4.1.0 после T01). Druid и defold-event убираются в T01 — экраны на чистом `gui.*`. Новые не добавлять без решения.
-- Документы: `docs/PLAN.md` (порядок работ до тестовой сборки), `docs/ARCHITECTURE.md`, `docs/VISUAL.md`, `docs/BALANCE.md`, макет `docs/reference/`.
+- Target: HTML5 / Poki, затем CrazyGames и P2P (V2). Бандл release ≈ 3,6 МБ, zip ≈ 1,5 МБ.
+- Ориентации: виртуальный канвас 720×1280 (портрет) и 1600×900 (ландшафт), letterbox.
+- Языки: en, ru, pt, tr (pt/tr пока копии en с `TODO(owner)`).
+- Зависимости: только Poki SDK 4.1.0. Экраны на чистом `gui.*`, без Druid/defold-event.
+- Документы: `docs/PLAN.md` (порядок работ), `docs/ARCHITECTURE.md`, `docs/VISUAL.md`,
+  `docs/BALANCE.md`, `docs/TEST_GUIDE.md`, макет `docs/reference/`.
+- Статус: MVP T01–T13 собран. Арт — процедурные заглушки, звука нет (TODO(owner)).
 
 ## Commands
 
 ```powershell
-powershell -File tools/test.ps1                 # юнит-тесты ядра (LuaJIT)
-powershell -File tools/sim.ps1 2000 normal 1    # симулятор баланса
+powershell -File tools/test.ps1                        # 50 юнит-тестов (core + view + meta)
+powershell -File tools/build.ps1                       # debug → bundle/web
+powershell -File tools/build.ps1 -Variant release      # release ≤ 5 МБ
+powershell -File tools/serve.ps1                       # http://127.0.0.1:8080/
+powershell -File tools/smoke.ps1 -Size 720x1280 -Steps "wait:5;shot:boot"
+powershell -File tools/smoke_all.ps1                   # полный smoke, падает на любой ошибке
+powershell -File tools/package.ps1                     # dist/duel4x4-web.zip
+powershell -File tools/sim.ps1 200 normal 1            # симулятор баланса
 ```
 
-LuaJIT: `$env:LUAJIT` или `..\_tools\luajit\luajit-64.exe` (копия из Bob).
+`tools/smoke_all.ps1` запускайте на **debug**-сборке: release отключает `window.DuelPokiTest`
+и проверка мок-рекламы не сработает. Перед релизом: `smoke_all` → `build -Variant release` → `package`.
 
 ## Code map
 
-- `game/core/` — симуляция боя, без Defold API: `match.lua` (API), `rules.lua` (цели, урон), `effects.lua` (операции карт), `triggers.lua` (пассивки, ход), `deck.lua`, `commands.lua`, `rng.lua`, `checksum.lua`.
-- `game/ai/bot.lua` — бот: жадный перебор на копиях состояния.
-- `game/data/` — `heroes_db.lua`, `spells_db.lua`, `stages_db.lua`, `tuning.lua`.
-- `tools/` — `test_core.lua`, `sim.lua`.
-- Старый шаблон Reigns (`game/gui/game.*`, `game/scripts/deck_engine.lua`, `game/data/cards*`, `i18n.lua`, `locales/`, спрайты `characters/`, `icons/`) заменяется в M2. `ads_bridge.lua` переезжает в `game/platform/poki.lua`.
+- `main/main.script` — оркестратор: FSM battle → draft → battle → hub, Poki lifecycle, сохранение,
+  единственный `window.set_listener` (рассылает `resized` активному экрану).
+- `main/boot.gui(.gui_script)` — заставка, сразу выключается.
+- `main/main.collection` — один GO `screens`: boot + battle + draft + hub + main.script.
+- `game/core/` — чистая симуляция без Defold API: `match.lua` (API + `revive`), `rules.lua`
+  (цели/урон/`card_display_value`), `effects.lua`, `triggers.lua`, `deck.lua`, `commands.lua`,
+  `rng.lua`, `checksum.lua`, `links.lua` (разрыв циклического require rules ↔ triggers).
+- `game/ai/bot.lua` — жадный бот на копиях состояния.
+- `game/data/` — `heroes_db`, `spells_db`, `stages_db` (1–10, боссы 5/10), `tuning`, `locales/`.
+- `game/meta/` — `campaign.lua` (прогресс/награды/разблокировки/апгрейды), `draft.lua`
+  (пул 8 с ролями), `progress.lua` (save/load, миграция `v`).
+- `game/view/` — `layout.lua` (канвас/слоты/ввод), `board_view.lua`, `hand_view.lua`
+  (drag/Tap-Tap/цели/дим), `fx_player.lua` + `fx_timing.lua`, `tutorial_view.lua`, `result_view.lua`.
+- `game/platform/` — `poki.lua` (SDK, без дублей, pause), `save.lua`, `i18n.lua`, `beacon.lua`.
+- `game/gui/` — `battle`, `draft`, `hub` (`.gui` + тонкие `.gui_script`).
+- `game/app_state.lua` — общий модуль состояния приложения (`shared_state = 1`).
+- `tools/` — `test_core.lua`, `test_view.lua`, `test_meta.lua`, `sim.lua`, `build.ps1`, `serve.ps1`,
+  `smoke.ps1`, `smoke_all.ps1`, `web_smoke.js`, `patch_bundle.js`, `package.ps1`,
+  `gen_placeholders.js`, `web/poki.js`.
+- `assets/gen/` — сгенерированные заглушки; атласы `assets/atlas/ui.atlas`, `heroes.atlas`.
 
 ## Architecture rules
 
 - Ядро боя — чистый Lua: команды на вход, состояние и события на выход. GUI только проигрывает события.
 - Геймплейный RNG — `game/core/rng.lua` в state матча; `math.random` только в визуальных эффектах.
 - Порядок в ядре — только `ipairs`/индексы; `pairs` не влияет на ход боя.
-- Баланс и контент — в `game/data/`, не в логике. Новый эффект = новая операция в `effects.lua` + тест.
+- rules ↔ triggers связаны через `game/core/links.lua`; не добавляйте прямой `require` друг друга —
+  сборщик Defold падает на циклической зависимости.
+- Баланс и контент — в `game/data/`, не в логике. Новый эффект = операция в `effects.lua` + тест.
 - Lua 5.1: без `goto`, `//`, битовых операторов, `table.unpack`.
-- После правки ядра: `tools/test.ps1` зелёный; после правки баланса — прогон `sim.ps1` и запись в `docs/BALANCE.md`.
+- Ввод: `window.get_size()` — CSS-пиксели окна; виртуальные координаты — `action.screen_x/screen_y`
+  через `layout.to_virtual`; `action.x/y` и `gui.pick_node` живут в пространстве дисплея 720×1280
+  (`layout.to_pick`). Подробности — в шапке `game/view/layout.lua`.
+- Каждая видимая строка — через `i18n.t("key")`; паритет ключей en/ru/pt/tr проверяет `test_view.lua`.
+- Сохранение: `sys.get_save_file("duel4x4", "progress")`, версия `v = 1`, миграция в `meta/progress.lua`.
+- Отладочные ключи: `duel.stage`, `duel.seed`, `duel.screen=draft|hub`, `duel.gold`, `duel.autoplay`.
+
+## Testing
+
+- После правки ядра/меты: `tools/test.ps1` зелёный (29 core + 13 view + 8 meta).
+- После правки экрана: `tools/smoke_all.ps1` (0 Lua/JS errors), скриншоты в `captures/smoke_all/`.
+- После правки баланса: `tools/sim.ps1` и запись в `docs/BALANCE.md`.
+- Маяк `window.__game` (только HTML5) — состояние для smoke: экран, ход, рука, слоты, кнопки.
