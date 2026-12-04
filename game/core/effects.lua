@@ -4,6 +4,7 @@ local util = require("game.core.util")
 local rules = require("game.core.rules")
 local deck = require("game.core.deck")
 local rng = require("game.core.rng")
+local links = require("game.core.links")
 
 local M = {}
 
@@ -165,5 +166,7 @@ function M.has_damage(ops)
 	end
 	return false
 end
+
+links.effects = M
 
 return M

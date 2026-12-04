@@ -68,6 +68,9 @@ images {
   image: "/assets/gen/ui/ic_burn.png"
 }
 images {
+  image: "/assets/gen/ui/ic_check.png"
+}
+images {
   image: "/assets/gen/ui/ic_draw.png"
 }
 images {

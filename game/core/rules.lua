@@ -10,14 +10,15 @@
 local util = require("game.core.util")
 local cards = require("game.core.cards")
 local deck = require("game.core.deck")
+local links = require("game.core.links")
 local T = require("game.data.tuning")
 
 local M = {}
 
-local triggers -- ленивый require: triggers тоже требует rules
+-- triggers регистрируется в links при загрузке (см. game/core/links.lua):
+-- прямой require("game.core.triggers") здесь создаёт цикл, который не проходит сборку Defold.
 local function get_triggers()
-	triggers = triggers or require("game.core.triggers")
-	return triggers
+	return links.triggers
 end
 
 -- суммарное значение флага пассивок живых героев стороны
@@ -49,6 +50,60 @@ end
 function M.fury(state)
 	if state.turn < T.fury_start_turn then return 0 end
 	return (state.turn - T.fury_start_turn + 1) * T.fury_step
+end
+
+-- Цифра на карте в руке: итог первого основного эффекта с аурами/бонусами/Яростью.
+-- Для урона не учитывает броню и Щит конкретной цели — это делает match.preview.
+function M.card_display_value(state, card)
+	local def = cards.get(card.def)
+	if not def then return 0, nil, 0, 0 end
+	local side = state.sides[card.side]
+	local lvl = card.lvl or 1
+
+	local bonus = 0
+	for _, op in ipairs(def.ops) do
+		if op.op == "damage" then
+			bonus = side.next_card_bonus or 0
+			if card.owner then
+				local h = side.heroes[card.owner]
+				if h and h.alive then bonus = bonus + (h.statuses.strike_bonus or 0) end
+			end
+			break
+		end
+	end
+
+	local primary, index = nil, 0
+	for i, op in ipairs(def.ops) do
+		if op.amount ~= nil then primary, index = op, i; break end
+	end
+	if not primary then
+		for i, op in ipairs(def.ops) do
+			if op.op == "strip_shield" then primary, index = op, i; break end
+		end
+	end
+	if not primary then return 0, nil, 0, 0 end
+
+	local base = util.level_value(primary.amount, lvl) or 0
+	local value = base
+	if primary.op == "damage" then
+		value = base + M.side_passive_sum(state, card.side, "aura_damage")
+			+ (side.turn_bonus or 0) + bonus
+		if card.owner and side.heroes[card.owner] then
+			local h = side.heroes[card.owner]
+			if h.golden then value = value + T.golden_dmg end
+			if h.statuses.atk_mod then value = value + h.statuses.atk_mod.v end
+		end
+		if def.owner_kind == "commander" then
+			value = value + M.side_passive_sum(state, card.side, "spell_power")
+		end
+		value = value + M.fury(state)
+		if value < 0 then value = 0 end
+	elseif primary.op == "heal" or primary.op == "shield" then
+		if def.owner_kind == "commander" then
+			value = value + M.side_passive_sum(state, card.side, "spell_power")
+		end
+	end
+	return value, primary.op, base, index
 end
 
 -- легальные цели для экземпляра карты; nil — карта без цели
@@ -147,7 +202,8 @@ function M.deal_damage(ctx, src, ref, base, opts)
 	elseif unit.hp <= 0 then
 		M.kill(ctx, ref)
 	elseif amount > 0 then
-		get_triggers().on_damaged(ctx, ref)
+		local t = get_triggers()
+		if t and t.on_damaged then t.on_damaged(ctx, ref) end
 	end
 	return amount
 end
@@ -166,5 +222,7 @@ function M.add_shield(ctx, ref, amount)
 	u.shield = u.shield + amount
 	util.emit(ctx, { e = "SHIELD", target = ref, amount = amount, shield = u.shield })
 end
+
+links.rules = M
 
 return M

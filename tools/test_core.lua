@@ -368,5 +368,29 @@ test("Бой 1 (FTUE): игрок-бот выигрывает у лёгкого 
 	truthy(wins >= 19, "побед " .. wins .. "/20")
 end)
 
+test("ядро: links связывает rules/triggers/effects без циклического require", function()
+	local links = require("game.core.links")
+	truthy(links.rules, "rules")
+	truthy(links.triggers, "triggers")
+	truthy(links.effects, "effects")
+end)
+
+test("card_display_value: аура, Боевой клич, Ярость и база", function()
+	local rules = require("game.core.rules")
+	local s = new_match({ "bannerman", "warrior", "priestess", "bard" }, BASIC_B)
+	local uid = to_hand(s, "A", "warrior_1")
+	local card = s.cards[uid]
+	local v, op, base = rules.card_display_value(s, card)
+	eq(op, "damage")
+	eq(base, 3)
+	eq(v, 4, "аура Знаменосца +1")
+	s.sides.A.next_card_bonus = 2
+	eq(rules.card_display_value(s, card), 6, "Боевой клич +2")
+	s.turn = 6
+	eq(rules.card_display_value(s, card), 7, "Ярость +1")
+	s.sides.A.heroes[1].alive = false
+	eq(rules.card_display_value(s, card), 6, "аура ушла")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

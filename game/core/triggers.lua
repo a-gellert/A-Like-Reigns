@@ -2,15 +2,12 @@
 
 local util = require("game.core.util")
 local cards = require("game.core.cards")
-local rules = require("game.core.rules")
+local links = require("game.core.links")
 
 local M = {}
 
-local effects -- ленивый require (effects → rules → triggers)
-local function get_effects()
-	effects = effects or require("game.core.effects")
-	return effects
-end
+-- effects/rules регистрируются в links (разрыв циклического require для сборщика Defold).
+local function get_effects() return links.effects end
 
 local function run_passives(ctx, side_id, trigger)
 	for _, ref in ipairs(util.alive_heroes(ctx.state, side_id)) do
@@ -41,7 +38,7 @@ function M.turn_start(ctx, side_id)
 		if p and util.alive(state, ref) then
 			p.turns = p.turns - 1
 			if p.turns <= 0 then u.statuses.poison = nil end
-			rules.deal_damage(ctx, nil, ref, p.dmg, { kind = "poison" })
+			links.rules.deal_damage(ctx, nil, ref, p.dmg, { kind = "poison" })
 		end
 	end
 end
@@ -67,5 +64,7 @@ function M.on_damaged(ctx, ref)
 		get_effects().run_ops(ctx, ref, p.ops, nil, nil, 1)
 	end
 end
+
+links.triggers = M
 
 return M

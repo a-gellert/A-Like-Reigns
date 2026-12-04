@@ -81,10 +81,10 @@ local function portrait_slots()
 			ally = { x = 90, y = 540, w = 130, h = 150 },
 			enemy = { x = 360, y = 1190, w = 130, h = 150 },
 		},
-		energy = { x = 260, y = 540 },
+		energy = { x = 290, y = 540 },
 		energy_crystal = 34,
-		deck = { x = 170, y = 540, w = 56, h = 76 },
-		discard = { x = 170, y = 470 },
+		deck = { x = 185, y = 540, w = 48, h = 64 },
+		discard = { x = 185, y = 455 },
 		enemy_hand = { x = 470, y = 1190 },
 		enemy_shield = { x = 250, y = 1190 },
 		hand = { x = 360, y = 250, card_w = 190, card_h = 265, span = 560 },
@@ -124,7 +124,7 @@ local function landscape_slots()
 		end_turn = { x = 1490, y = 100, r = 75 },
 		menu = { x = 1290, y = 860, w = 70, h = 70 },
 		turn_badge = { x = 80, y = 830, w = 110, h = 60 },
-		fury_badge = { x = 1500, y = 830, w = 110, h = 60 },
+		fury_badge = { x = 1200, y = 830, w = 110, h = 60 },
 		log = { x = 1520, y = 400, w = 140, h = 260 },
 	}
 end

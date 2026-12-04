@@ -559,6 +559,11 @@ make('ui', 'ic_burn', 64, 64, cv => {
 make('ui', 'ic_star', 64, 64, cv => {
   outlined(cv, starShape(32, 33, 24, 11, 5), solid(C.gold), 3);
 });
+make('ui', 'ic_check', 64, 64, cv => {
+  outlined(cv, circle(32, 32, 28), solid(C.green), 3);
+  cv.paint(capsule(18, 33, 28, 43, 5), solid(WHITE));
+  cv.paint(capsule(28, 43, 46, 22, 5), solid(WHITE));
+});
 make('ui', 'role_tank', 64, 64, cv => {
   outlined(cv, shieldShape(32, 33, 42, 48), solid(hex('#cfe4ff')), 3);
 });
