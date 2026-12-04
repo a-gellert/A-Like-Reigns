@@ -205,6 +205,23 @@ function M.legal_plays(state)
 end
 
 -- «сухой» розыгрыш на копии: для превью урона и черепа (docs/VISUAL.md, раздел 2)
+-- ── Для одиночной игры: «Второе дыхание» (rewarded). Не команда и не часть P2P-протокола.
+-- Снимает результат боя, возвращает Командира стороны к hp (6), ход переходит к ней.
+function M.revive(state, side, hp)
+	if not state or not state.sides or not state.sides[side] then return false end
+	if state.phase ~= "over" then return false end
+	local c = state.sides[side].commander
+	if not c then return false end
+	state.phase = "main"
+	state.winner = nil
+	c.hp = math.min(hp or 6, c.max_hp or (hp or 6))
+	c.shield = 0
+	c.statuses = {}
+	state.active = side
+	state.sides[side].energy = T.energy
+	return true
+end
+
 function M.preview(state, cmd)
 	local copy = util.copy(state)
 	local ok, events = M.apply(copy, cmd)

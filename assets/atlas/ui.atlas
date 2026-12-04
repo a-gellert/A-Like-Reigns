@@ -107,6 +107,9 @@ images {
   image: "/assets/gen/ui/ic_sword.png"
 }
 images {
+  image: "/assets/gen/ui/ic_video.png"
+}
+images {
   image: "/assets/gen/ui/lock.png"
 }
 images {

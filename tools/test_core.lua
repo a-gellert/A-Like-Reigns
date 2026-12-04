@@ -392,5 +392,23 @@ test("card_display_value: аура, Боевой клич, Ярость и ба�
 	eq(rules.card_display_value(s, card), 6, "аура ушла")
 end)
 
+test("revive: снимает winner, phase main, Командир 6 HP, ход игрока", function()
+	local s = new_match({ "warrior", "rogue", "pyromancer", "bard" }, BASIC_B)
+	s.phase = "over"
+	s.winner = "B"
+	s.sides.A.commander.hp = 0
+	s.sides.A.commander.shield = 4
+	s.active = "B"
+	local ok = match.revive(s, "A", 6)
+	eq(ok, true)
+	eq(s.phase, "main")
+	eq(s.winner, nil)
+	eq(s.active, "A")
+	eq(s.sides.A.commander.hp, 6)
+	eq(s.sides.A.commander.shield, 0)
+	eq(s.sides.A.energy, T.energy)
+	eq(match.revive(s, "A", 6), false, "только из завершённого боя")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

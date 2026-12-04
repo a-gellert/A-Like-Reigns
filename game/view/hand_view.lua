@@ -230,6 +230,17 @@ function M.build(self, L, state)
 		show(hv.lock, false)
 	end
 
+	-- Затемнение нелегальных целей при выборе карты (T12).
+	hv.dims = {}
+	for _, key in ipairs({ "A0", "A1", "A2", "A3", "A4", "B0", "B1", "B2", "B3", "B4" }) do
+		local u = bv.slots[key]
+		if u then
+			local n = new_box(hv.root, u.center.x, u.center.y, u.w, u.h, vmath.vector4(0, 0, 0, 0.45))
+			show(n, false)
+			hv.dims[key] = n
+		end
+	end
+
 	hv.preview_text = new_text(hv.root, 0, 0, "", 1.0, C.white)
 	show(hv.preview_text, false)
 	hv.skull = new_sprite(hv.root, "ui", "skull", 0, 0, 52, 52)
@@ -272,6 +283,7 @@ local function hide_targets(hv)
 	for _, o in pairs(hv.outlines or {}) do
 		for _, n in ipairs(o.bars) do show(n, false) end
 	end
+	for _, n in pairs(hv.dims or {}) do show(n, false) end
 	if hv.lock then show(hv.lock, false) end
 	hv.aiming = false
 	hv.legal = nil
@@ -319,6 +331,9 @@ local function show_targets(self, card)
 		if def.target == "enemy" and not hv.legal.B0 and rules.has_taunt(state, "B") and hv.lock then
 			show(hv.lock, true)
 		end
+	end
+	for key, n in pairs(hv.dims or {}) do
+		show(n, def.target ~= "none" and not hv.legal[key])
 	end
 	hv.aiming = true
 end

@@ -101,6 +101,19 @@ local function shake(self, u, token)
 	end)
 end
 
+-- Тряска всего экрана на летальном ударе (±6 px, 0.15 с).
+local function screen_shake(self)
+	local root = self.bv and self.bv.root
+	if not root then return end
+	local p = gui.get_position(root)
+	gui.animate(root, "position.x", p.x + 6, gui.EASING_OUTQUAD, 0.04)
+	gui.animate(root, "position.x", p.x - 6, gui.EASING_OUTQUAD, 0.04, 0.045)
+	gui.animate(root, "position.x", p.x, gui.EASING_OUTQUAD, 0.05, 0.09)
+	gui.animate(root, "position.y", p.y - 5, gui.EASING_OUTQUAD, 0.04)
+	gui.animate(root, "position.y", p.y + 5, gui.EASING_OUTQUAD, 0.04, 0.045)
+	gui.animate(root, "position.y", p.y, gui.EASING_OUTQUAD, 0.05, 0.09)
+end
+
 local function projectile(self, from_x, from_y, to_x, to_y, image, color, token)
 	if not alive(self, token) then return end
 	local n = new_sprite(self.bv.root, "ui", image, from_x, from_y, 42, 42)
@@ -190,6 +203,7 @@ function H.DAMAGE(self, e, token)
 		end)
 	end
 	shake(self, u, token)
+	if (e.hp or 1) <= 0 then screen_shake(self) end
 	if u.heart then
 		gui.set_scale(u.heart, vmath.vector3(1, 1, 1))
 		gui.animate(u.heart, "scale", vmath.vector3(1.3, 1.3, 1), gui.EASING_OUTQUAD, 0.08)

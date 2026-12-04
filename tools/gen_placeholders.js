@@ -571,6 +571,10 @@ make('ui', 'ic_hand', 64, 64, cv => {
   outlined(cv, capsule(32, 46, 33, 28, 6), solid(hex('#e8b888')), 2);
   cv.paint(rrect(26, 34, 8, 4, 2), withAlpha(WHITE, 0.4));
 });
+make('ui', 'ic_video', 64, 64, cv => {
+  outlined(cv, rrect(32, 32, 50, 36, 8), solid(hex('#2a2140')), 3);
+  cv.paint(poly([[26, 18], [26, 46], [46, 32]]), solid(WHITE));
+});
 make('ui', 'role_tank', 64, 64, cv => {
   outlined(cv, shieldShape(32, 33, 42, 48), solid(hex('#cfe4ff')), 3);
 });

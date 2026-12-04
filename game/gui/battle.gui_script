@@ -17,6 +17,7 @@ local function reset_match_state(self)
 		self.match_seed = app_state.seed
 		self.stage_no = app_state.stage_no
 		self.poki_started = false
+		self.second_wind_used = false
 		self.brain_a = bot.new_brain((app_state.seed or 1) + 7, "normal")
 		self.brain_b = bot.new_brain((app_state.seed or 1) + 99,
 			(app_state.stage and app_state.stage.bot) or "normal")
@@ -28,7 +29,9 @@ local function show_result(self)
 	if not state or state.phase ~= "over" or self.result then return end
 	print("[result] winner=" .. tostring(state.winner) .. " stage=" .. tostring(app_state.stage_no))
 	msg.post("#main", "gameplay_stop")
-	result_view.show(self, state, app_state.stage)
+	result_view.show(self, state, app_state.stage, {
+		second_wind = state.winner == "B" and not self.second_wind_used,
+	})
 	beacon.battle(self, state)
 end
 
@@ -106,11 +109,15 @@ function init(self)
 	self.on_events = function(events)
 		fx_player.play(self, events, function() drive(self) end, 0.85)
 	end
-	window.set_listener(function(script, event, data)
-		if event == window.WINDOW_EVENT_RESIZED then
-			rebuild(script)
-		end
-	end)
+	self.on_revive = function(script)
+		script.second_wind_used = true
+		script.result = nil
+		board_view.sync(script, app_state.match)
+		hand_view.build(script, script.bv.L, app_state.match)
+		hand_view.update_buttons(script)
+		beacon.battle(script, app_state.match)
+		drive(script)
+	end
 	if app_state.match then rebuild(self) end
 end
 
@@ -131,6 +138,8 @@ end
 
 function on_message(self, message_id, message, sender)
 	if message_id == hash("match_ready") then
+		rebuild(self)
+	elseif message_id == hash("resized") then
 		rebuild(self)
 	elseif message_id == hash("poki_resume") then
 		if self.bv then drive(self) end
