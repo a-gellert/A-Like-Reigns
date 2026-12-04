@@ -3,10 +3,12 @@
 local layout = require("game.view.layout")
 local board_view = require("game.view.board_view")
 local hand_view = require("game.view.hand_view")
+local fx_player = require("game.view.fx_player")
 local app_state = require("game.app_state")
 
 local function rebuild(self)
 	if not app_state.match then return end
+	fx_player.cancel(self)
 	local L = layout.compute(window.get_size())
 	self.L = L
 	board_view.build(self, L, app_state.match)
@@ -16,6 +18,9 @@ end
 
 function init(self)
 	msg.post(".", "acquire_input_focus")
+	self.on_events = function(events)
+		fx_player.play(self, events)
+	end
 	window.set_listener(function(script, event, data)
 		if event == window.WINDOW_EVENT_RESIZED then
 			rebuild(script)

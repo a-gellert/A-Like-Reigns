@@ -460,15 +460,23 @@ function M.update_buttons(self)
 	gui.set_color(bv.buttons.mulligan, mull_ok and C.white or C.grey)
 end
 
+local function after_command(self, events)
+	if self.on_events then
+		self.on_events(events)
+		return
+	end
+	board_view.sync(self, app_state.match)
+	M.build(self, self.bv.L, app_state.match)
+	M.update_buttons(self)
+end
+
 function M.end_turn(self)
 	local state = app_state.match
 	if not state or self.input_locked or state.active ~= "A" or state.phase == "over" then return false end
 	local ok, events = match.apply(state, { t = "END_TURN", side = "A" })
 	if not ok then return false end
 	cancel(self)
-	board_view.sync(self, state)
-	M.build(self, self.bv.L, state)
-	M.update_buttons(self)
+	after_command(self, events)
 	return true, events
 end
 
@@ -485,9 +493,7 @@ function M.play_card(self, card_uid, target)
 	local ok, events = match.apply(state, { t = "PLAY_CARD", side = "A", card_uid = card_uid, target = target })
 	if not ok then return false end
 	cancel(self)
-	board_view.sync(self, state)
-	M.build(self, self.bv.L, state)
-	M.update_buttons(self)
+	after_command(self, events)
 	return true, events
 end
 
@@ -513,13 +519,11 @@ local function toggle_mulligan(self)
 		M.refresh(self)
 		return
 	end
-	local ok = match.apply(state, { t = "MULLIGAN", side = "A", hand_uids = uids })
+	local ok, events = match.apply(state, { t = "MULLIGAN", side = "A", hand_uids = uids })
 	if ok then
 		hv.mode = nil
 		hv.mulligan = nil
-		board_view.sync(self, state)
-		M.build(self, self.bv.L, state)
-		M.update_buttons(self)
+		after_command(self, events)
 	end
 end
 

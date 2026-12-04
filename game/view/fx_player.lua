@@ -1,0 +1,372 @@
+-- Проигрыватель событий ядра: строго по очереди, ввод заблокирован до конца очереди.
+-- Визуал не меняет state: в конце очередь сверяется с state (sync + rebuild).
+local layout = require("game.view.layout")
+local board_view = require("game.view.board_view")
+local hand_view = require("game.view.hand_view")
+local cards = require("game.core.cards")
+local i18n = require("game.platform.i18n")
+local app_state = require("game.app_state")
+local TIMING = require("game.view.fx_timing")
+
+local M = {}
+
+local C = {
+	white = vmath.vector4(1, 1, 1, 1),
+	red = vmath.vector4(0.95, 0.28, 0.24, 1),
+	green = vmath.vector4(0.35, 0.9, 0.45, 1),
+	blue = vmath.vector4(0.45, 0.75, 1.0, 1),
+	yellow = vmath.vector4(1.0, 0.82, 0.25, 1),
+	purple = vmath.vector4(0.75, 0.45, 1.0, 1),
+	clear = vmath.vector4(0, 0, 0, 0),
+}
+
+local function new_sprite(parent, atlas, image, x, y, w, h)
+	local n = gui.new_box_node(vmath.vector3(x, y, 0), vmath.vector3(w, h, 0))
+	gui.set_pivot(n, gui.PIVOT_CENTER)
+	gui.set_texture(n, atlas)
+	gui.play_flipbook(n, image)
+	gui.set_parent(n, parent)
+	return n
+end
+
+local function new_text(parent, x, y, value, scale, color)
+	local n = gui.new_text_node(vmath.vector3(x, y, 0), tostring(value))
+	gui.set_font(n, "main")
+	gui.set_pivot(n, gui.PIVOT_CENTER)
+	gui.set_scale(n, vmath.vector3(scale or 1, scale or 1, 1))
+	gui.set_size(n, vmath.vector3(1000, 80, 0))
+	gui.set_color(n, color or C.white)
+	gui.set_parent(n, parent)
+	return n
+end
+
+local function alive(self, token)
+	return self.bv ~= nil and self.bv.token == token
+end
+
+local function slot(self, ref)
+	if not ref then return nil end
+	return self.bv.slots[tostring(ref.side) .. tostring(ref.slot)]
+end
+
+local function heart_pos(u)
+	if not u then return 0, 0 end
+	if u.commander then
+		return u.center.x + u.w / 2 - 20, u.center.y - u.h / 2 + 20
+	end
+	return u.center.x + u.w / 2 - 26, u.center.y - u.h / 2 + 28
+end
+
+local function float_text(self, x, y, text, color, token, delay)
+	local function spawn()
+		if not alive(self, token) then return end
+		local n = new_text(self.bv.root, x, y, text, 1.1, color)
+		gui.animate(n, "position.y", y + 64, gui.EASING_OUTQUAD, TIMING.float, delay or 0)
+		gui.animate(n, "color.w", 0, gui.EASING_INQUAD, TIMING.float, (delay or 0) + 0.15)
+		timer.delay(TIMING.float + (delay or 0) + 0.05, false, function()
+			if alive(self, token) and n then gui.delete_node(n) end
+		end)
+	end
+	if delay and delay > 0 then
+		timer.delay(delay, false, function() spawn() end)
+	else
+		spawn()
+	end
+end
+
+local function ring_at(self, x, y, color, token)
+	if not alive(self, token) then return end
+	local n = new_sprite(self.bv.root, "ui", "fx_ring", x, y, 40, 40)
+	gui.set_color(n, color)
+	gui.animate(n, "scale", vmath.vector3(1.8, 1.8, 1), gui.EASING_OUTQUAD, 0.35)
+	gui.animate(n, "color.w", 0, gui.EASING_INQUAD, 0.35)
+	timer.delay(0.4, false, function()
+		if alive(self, token) and n then gui.delete_node(n) end
+	end)
+end
+
+local function shake(self, u, token)
+	if not u or not u.group then return end
+	local p = gui.get_position(u.group)
+	local function step(x, t, next_fn)
+		gui.animate(u.group, "position.x", x, gui.EASING_OUTQUAD, t, 0, function()
+			if alive(self, token) then next_fn() end
+		end)
+	end
+	step(p.x + 7, 0.05, function()
+		step(p.x - 5, 0.06, function()
+			step(p.x, 0.07, function() end)
+		end)
+	end)
+end
+
+local function projectile(self, from_x, from_y, to_x, to_y, image, color, token)
+	if not alive(self, token) then return end
+	local n = new_sprite(self.bv.root, "ui", image, from_x, from_y, 42, 42)
+	gui.set_color(n, color)
+	gui.animate(n, "position", vmath.vector3(to_x, to_y, 0), gui.EASING_INQUAD, TIMING.projectile)
+	timer.delay(TIMING.projectile, false, function()
+		if not alive(self, token) then return end
+		ring_at(self, to_x, to_y, color, token)
+		if n then gui.delete_node(n) end
+	end)
+end
+
+local function banner(self, text, color, token, dur)
+	if not alive(self, token) then return end
+	local L = self.bv.L
+	local cx, cy = L.vw * 0.5, L.vh * 0.5 + 40
+	local panel = new_sprite(self.bv.root, "ui", "panel", cx, cy, 520, 96)
+	gui.set_slice9(panel, vmath.vector4(20, 20, 20, 20))
+	gui.set_color(panel, vmath.vector4(0.06, 0.05, 0.09, 0.92))
+	local n = new_text(self.bv.root, cx, cy, text, 1.4, color)
+	gui.set_color(n, vmath.vector4(color.x, color.y, color.z, 0))
+	gui.animate(panel, "color.w", 0.92, gui.EASING_OUTQUAD, 0.10)
+	gui.animate(n, "color.w", 1, gui.EASING_OUTQUAD, 0.10)
+	gui.animate(panel, "color.w", 0, gui.EASING_INQUAD, 0.20, (dur or TIMING.turn) - 0.20)
+	gui.animate(n, "color.w", 0, gui.EASING_INQUAD, 0.20, (dur or TIMING.turn) - 0.20)
+	timer.delay(dur or TIMING.turn, false, function()
+		if not alive(self, token) then return end
+		if panel then gui.delete_node(panel) end
+		if n then gui.delete_node(n) end
+	end)
+end
+
+local function flash(self, node, token)
+	if not node then return end
+	gui.set_color(node, vmath.vector4(1, 1, 1, 0.35))
+	gui.animate(node, "color.w", 1, gui.EASING_OUTQUAD, 0.18)
+end
+
+-- ---------------------------------------------------------------- handlers
+local H = {}
+
+function H.PLAY(self, e, token)
+	local owner = slot(self, e.owner)
+	local target = slot(self, e.target)
+	local def = e.def and cards.get(e.def)
+	local category = def and def.category or "strike"
+
+	if e.owner and e.owner.slot == 0 then
+		-- заклинание Командира: вспышка и снаряд
+		if owner then flash(self, owner.portrait, token) end
+		if target and owner then
+			projectile(self, owner.center.x, owner.center.y, target.center.x, target.center.y,
+				"fx_ring", C.purple, token)
+		end
+		return TIMING.play.spell
+	end
+
+	if target and owner and category ~= "magic" then
+		-- удар: рывок владельца к цели и назад
+		local p = gui.get_position(owner.group)
+		local nx = p.x + (target.center.x - p.x) * 0.28
+		local ny = p.y + (target.center.y - p.y) * 0.28
+		gui.animate(owner.group, "position", vmath.vector3(nx, ny, 0), gui.EASING_INQUAD, TIMING.play.hit)
+		gui.animate(owner.group, "position", vmath.vector3(p.x, p.y, 0), gui.EASING_OUTQUAD, TIMING.play.back, TIMING.play.hit)
+		return TIMING.play.hit + TIMING.play.back
+	end
+
+	if target and owner then
+		-- магия: снаряд, владелец только подпрыгивает
+		projectile(self, owner.center.x, owner.center.y, target.center.x, target.center.y, "fx_spark", C.yellow, token)
+		gui.animate(owner.group, "position.y", owner.center.y + 10, gui.EASING_OUTQUAD, 0.1)
+		gui.animate(owner.group, "position.y", owner.center.y, gui.EASING_INQUAD, 0.12, 0.1)
+		return TIMING.play.magic
+	end
+	return TIMING.play.windup
+end
+
+function H.DAMAGE(self, e, token)
+	local u = slot(self, e.target)
+	if not u then return TIMING.damage end
+	local hx, hy = heart_pos(u)
+	if e.absorbed and e.absorbed > 0 then
+		local crack = new_sprite(self.bv.root, "ui", "fx_crack", hx - 16, hy, 44, 44)
+		gui.set_color(crack, C.blue)
+		timer.delay(0.18, false, function()
+			if alive(self, token) and crack then gui.delete_node(crack) end
+		end)
+	end
+	shake(self, u, token)
+	if u.heart then
+		gui.set_scale(u.heart, vmath.vector3(1, 1, 1))
+		gui.animate(u.heart, "scale", vmath.vector3(1.3, 1.3, 1), gui.EASING_OUTQUAD, 0.08)
+		gui.animate(u.heart, "scale", vmath.vector3(1, 1, 1), gui.EASING_INQUAD, 0.12, 0.08)
+	end
+	if u.portrait then flash(self, u.portrait, token) end
+	float_text(self, hx, hy + 40, "-" .. tostring(e.amount or 0), C.red, token, (e.absorbed or 0) > 0 and 0.08 or 0)
+	return TIMING.damage
+end
+
+function H.HEAL(self, e, token)
+	local u = slot(self, e.target)
+	if not u then return TIMING.heal end
+	local hx, hy = heart_pos(u)
+	ring_at(self, hx, hy, C.green, token)
+	float_text(self, hx, hy + 40, "+" .. tostring(e.amount or 0), C.green, token)
+	return TIMING.heal
+end
+
+function H.SHIELD(self, e, token)
+	local u = slot(self, e.target)
+	if not u then return TIMING.shield end
+	local hx, hy = heart_pos(u)
+	local amount = e.amount or 0
+	ring_at(self, hx - 28, hy, C.blue, token)
+	float_text(self, hx - 28, hy + 40, (amount >= 0 and "+" or "") .. tostring(amount), C.blue, token)
+	return TIMING.shield
+end
+
+function H.STATUS(self, e, token)
+	local u = slot(self, e.target)
+	if u then ring_at(self, u.center.x, u.center.y, C.purple, token) end
+	return TIMING.status
+end
+
+function H.PASSIVE(self, e, token)
+	local u = slot(self, e.target)
+	if u then ring_at(self, u.center.x, u.center.y, C.yellow, token) end
+	return TIMING.passive
+end
+
+function H.DEATH(self, e, token)
+	local u = slot(self, e.target)
+	if not u then return TIMING.death.fade end
+	local t = TIMING.death.fade
+	gui.animate(u.portrait, "color.w", 0, gui.EASING_INQUAD, t)
+	gui.animate(u.heart, "color.w", 0, gui.EASING_INQUAD, t)
+	gui.animate(u.hp, "color.w", 0, gui.EASING_INQUAD, t)
+	timer.delay(t, false, function()
+		if not alive(self, token) then return end
+		gui.set_visible(u.portrait, false)
+		gui.set_visible(u.heart, false)
+		gui.set_visible(u.hp, false)
+		gui.play_flipbook(u.frame, "slot_empty")
+		u.frame_img = "slot_empty"
+	end)
+	return t
+end
+
+function H.BURN(self, e, token)
+	local hv = self.hv
+	local c = hv and hv.cards and hv.cards[e.card_uid]
+	local x, y = self.bv.S.deck.x, self.bv.S.deck.y
+	if c then x, y = c.x, c.y end
+	for i = 1, 3 do
+		local fx = new_sprite(self.bv.root, "ui", "fx_flame", x + (i - 2) * 18, y + 10, 40, 40)
+		gui.set_color(fx, vmath.vector4(1, 0.7, 0.3, 0.9))
+		gui.animate(fx, "position.y", y + 60, gui.EASING_OUTQUAD, 0.35)
+		gui.animate(fx, "color.w", 0, gui.EASING_INQUAD, 0.35)
+		timer.delay(0.4, false, function()
+			if alive(self, token) and fx then gui.delete_node(fx) end
+		end)
+	end
+	if c then
+		gui.animate(c.root, "position.y", c.y + 26, gui.EASING_OUTQUAD, 0.3)
+		timer.delay(0.3, false, function()
+			if alive(self, token) and c.root then
+				gui.delete_node(c.root)
+				c.root = nil
+			end
+		end)
+	end
+	return TIMING.death.burn
+end
+
+function H.DRAW(self, e, token)
+	local bv = self.bv
+	local d = bv.S.deck
+	local hand = bv.S.hand
+	local n = new_sprite(bv.root, "ui", "card_back", d.x, d.y, 52, 72)
+	gui.set_color(n, vmath.vector4(1, 1, 1, 0.9))
+	gui.animate(n, "position", vmath.vector3(hand.x, hand.y + 40, 0), gui.EASING_OUTQUAD, TIMING.draw)
+	gui.animate(n, "scale", vmath.vector3(0.7, 0.7, 1), gui.EASING_OUTQUAD, TIMING.draw)
+	timer.delay(TIMING.draw, false, function()
+		if alive(self, token) and n then gui.delete_node(n) end
+	end)
+	return TIMING.draw
+end
+
+function H.SHUFFLE(self, e, token)
+	local d = self.bv.S.deck
+	ring_at(self, d.x, d.y, C.blue, token)
+	return TIMING.shuffle
+end
+
+function H.TURN(self, e, token)
+	local text = e.side == "A" and i18n.t("your_turn") or i18n.t("enemy_turn")
+	banner(self, text, e.side == "A" and C.blue or C.red, token, TIMING.turn)
+	return TIMING.turn
+end
+
+function H.ENERGY(self, e, token)
+	return 0.05
+end
+
+function H.SIDE_BUFF(self, e, token)
+	local u = self.bv.slots[e.side .. "0"]
+	if u then ring_at(self, u.center.x, u.center.y, C.yellow, token) end
+	return 0.2
+end
+
+function H.WIN(self, e, token)
+	local text = e.side == "A" and i18n.t("victory") or i18n.t("defeat")
+	banner(self, text, e.side == "A" and C.yellow or C.red, token, TIMING.win)
+	return TIMING.win
+end
+
+-- ---------------------------------------------------------------- queue
+local function finish(self, fx)
+	if self.fx ~= fx then return end
+	self.fx = nil
+	if not self.bv or self.bv.token ~= fx.token then return end
+	board_view.sync(self, app_state.match)
+	hand_view.build(self, self.bv.L, app_state.match)
+	hand_view.update_buttons(self)
+	self.input_locked = (app_state.match.active ~= "A") or app_state.match.phase == "over"
+	if fx.on_done then fx.on_done() end
+end
+
+function M.next_event(self)
+	local fx = self.fx
+	if not fx then return end
+	if not self.bv or self.bv.token ~= fx.token then self.fx = nil; return end
+	fx.i = fx.i + 1
+	local e = fx.events[fx.i]
+	if not e then finish(self, fx); return end
+	local handler = H[e.e]
+	local dur = TIMING.unknown
+	if handler then
+		local ok, result = pcall(handler, self, e, fx.token)
+		if ok then dur = result or TIMING.unknown else print("[fx] handler error: " .. tostring(result)) end
+	end
+	local wait = math.max(0.03, dur * fx.speed)
+	timer.delay(wait, false, function()
+		M.next_event(self)
+	end)
+end
+
+function M.play(self, events, on_done)
+	if not events or #events == 0 then
+		if on_done then on_done() end
+		return
+	end
+	self.fx = {
+		events = events,
+		i = 0,
+		on_done = on_done,
+		token = self.bv and self.bv.token or 0,
+		speed = (#events > 12) and 0.66 or 1,
+	}
+	self.input_locked = true
+	if hand_view and hand_view.update_buttons then hand_view.update_buttons(self) end
+	M.next_event(self)
+end
+
+function M.cancel(self)
+	self.fx = nil
+	self.input_locked = false
+end
+
+return M
