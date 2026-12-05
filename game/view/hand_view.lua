@@ -103,6 +103,27 @@ local function my_turn(self, state)
 	return state and not self.input_locked and state.active == "A" and state.phase ~= "over"
 end
 
+-- Затемнение карты обновляется не только при сборке руки: энергия может прийти
+-- от эффекта/пассивки в середине хода, и карта должна снова стать активной.
+local function set_playable(c, playable)
+	playable = playable and true or false
+	if c.playable == playable then return end
+	c.playable = playable
+	if playable then
+		gui.set_color(c.frame, C.white)
+		gui.set_color(c.gem, C.white)
+		gui.set_color(c.art_img, C.white)
+		gui.set_color(c.name, C.cream)
+		gui.set_color(c.owner, C.white)
+	else
+		gui.set_color(c.frame, C.dimmed)
+		gui.set_color(c.gem, C.grey)
+		gui.set_color(c.art_img, vmath.vector4(0.7, 0.7, 0.72, 1))
+		gui.set_color(c.name, vmath.vector4(0.7, 0.68, 0.64, 1))
+		gui.set_color(c.owner, vmath.vector4(0.7, 0.7, 0.72, 1))
+	end
+end
+
 -- ---------------------------------------------------------------- build
 local function build_card(self, hv, state, card, x, y, cw, ch)
 	local def = cards.get(card.def)
@@ -181,7 +202,7 @@ local function build_card(self, hv, state, card, x, y, cw, ch)
 	return {
 		uid = card.uid, card = card, def = def, root = root, frame = frame, shadow = shadow,
 		halo = halo, art = art, glare = glare, check = check, value_text = value_text,
-		art_img = art_img, name = name, owner = owner,
+		art_img = art_img, name = name, owner = owner, gem = gem,
 		x = x, y = y, cw = cw, ch = ch, playable = playable,
 		glare_a = 0, halo_a = 0, delay = 0,
 	}
@@ -928,6 +949,10 @@ function M.update(self, dt)
 		local uid = hv.order[i]
 		local c = hv.cards[uid]
 		if c and c.root then
+			if state and not c.playing then
+				local can_play = commands.card_playable(state, c.card)
+				set_playable(c, can_play)
+			end
 			local b = c.body
 			local t = { x = c.x, y = c.y, rot = c.fan, scale = 1, lift = 0, tilt_x = sway * FEEL.sway_tilt, tilt_y = 0 }
 			local by, br = motion.breath(hv.t, c.x)

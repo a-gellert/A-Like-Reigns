@@ -83,7 +83,7 @@ local function end_turn(state) assert(match.apply(state, { t = "END_TURN", side 
 local BASIC_B = { "warrior", "pyromancer", "priestess", "bard" }
 
 ------------------------------------------------------------------ старт боя
-test("старт: 4 карты, второму Щит, энергия первого хода, без добора", function()
+test("старт: 7 карт, второму Щит, энергия первого хода, без добора", function()
 	local s = new_match({ "paladin", "warrior", "pyromancer", "priestess" }, BASIC_B)
 	eq(#s.sides.A.hand, T.start_hand)
 	eq(#s.sides.B.hand, T.start_hand)
@@ -103,7 +103,7 @@ test("второй ход: добор 2, Бард +1", function()
 	end_turn(s)
 	eq(#s.sides.B.hand, T.start_hand, "первый ход B без добора")
 	end_turn(s)
-	eq(#s.sides.A.hand, 6 > T.hand_max and T.hand_max or 6, "A: 4 + 2, не больше 5")
+	eq(#s.sides.A.hand, math.min(T.start_hand + T.draw_per_turn, T.hand_max), "A: 7 + 2, не больше 10")
 	local s2 = new_match({ "paladin", "warrior", "pyromancer", "priestess" }, { "bard", "warrior", "rogue", "golem" })
 	s2.sides.B.hand = {}
 	end_turn(s2) -- ход B, первый — без добора
@@ -300,9 +300,13 @@ end)
 
 test("Лимит руки: лишний добор остаётся в колоде", function()
 	local s = new_match({ "warrior", "rogue", "pyromancer", "bard" }, BASIC_B)
+	local side = s.sides.A
+	while #side.hand < T.hand_max do
+		table.insert(side.hand, table.remove(side.deck))
+	end
 	end_turn(s); end_turn(s)
-	eq(#s.sides.A.hand, 5)
-	eq(#s.sides.A.hand + #s.sides.A.deck + #s.sides.A.discard, 11)
+	eq(#side.hand, T.hand_max)
+	eq(#side.hand + #side.deck + #side.discard, 11)
 end)
 
 ------------------------------------------------------------------ Обмен
@@ -312,7 +316,7 @@ test("Обмен: 1⚡, до первой карты, раз за ход", funct
 	local ok = match.apply(s, { t = "MULLIGAN", side = "A", hand_uids = { hand[1], hand[2] } })
 	truthy(ok)
 	eq(s.sides.A.energy, FIRST_ENERGY - T.mulligan_cost)
-	eq(#s.sides.A.hand, 4)
+	eq(#s.sides.A.hand, T.start_hand)
 	local ok2, r2 = match.apply(s, { t = "MULLIGAN", side = "A", hand_uids = { hand[1] } })
 	eq(ok2, false); eq(r2, "mulligan_used")
 	end_turn(s); end_turn(s)

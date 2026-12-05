@@ -304,8 +304,11 @@ end
 
 function M.build(self, L, state)
 	local old = self.bv
-	if old and old.root then gui.delete_node(old.root) end
+	-- Пока новый стол не построен, self.bv = nil: удаление в GUI отложено до конца
+	-- кадра, и если ноды кончатся, update не должен трогать уже удалённые узлы.
+	self.bv = nil
 	self.hv = nil
+	if old and old.root then gui.delete_node(old.root) end
 	local bv = { L = L, nodes = {}, slots = {}, token = (old and old.token or 0) + 1 }
 	local root = new_box(nil, L.ox, L.oy, L.vw, L.vh)
 	gui.set_pivot(root, gui.PIVOT_SW)

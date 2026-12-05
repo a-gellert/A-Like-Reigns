@@ -417,6 +417,9 @@ function H.DRAW(self, e, token)
 			fx.hand_built = true
 			timer.delay(0.12, false, function()
 				if not alive(self, token) then return end
+				-- Очередь уже закончилась: finish сам пересобрал руку и снял блокировку.
+				-- Иначе этот колбэк навсегда оставлял input_locked = true.
+				if self.fx ~= fx then return end
 				hand_view.build(self, bv.L, app_state.match)
 				self.input_locked = true -- очередь ещё идёт
 			end)

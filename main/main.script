@@ -103,8 +103,10 @@ function init(self)
 		elseif event == window.WINDOW_EVENT_FOCUS_GAINED or event == window.WINDOW_EVENT_DEICONIFIED then
 			on_focus(self, true)
 		elseif event == window.WINDOW_EVENT_RESIZED then
-			local url = SCREEN_URL[app_state.screen]
-			if url then msg.post(url, "resized") end
+			-- ОС/браузер шлёт ресайз пачкой за кадр. Экрану — один раз в update:
+			-- несколько rebuild за один кадр не успевают освободить ноды (удаление
+			-- отложено до конца кадра) и переполняют буфер GUI (max_nodes 1024).
+			self.resize_pending = true
 		end
 	end)
 
@@ -135,7 +137,14 @@ function init(self)
 	end
 end
 
-function update(self, dt) end
+function update(self, dt)
+	if self.resize_pending then
+		self.resize_pending = false
+		local url = SCREEN_URL[app_state.screen]
+		if url then msg.post(url, "resized") end
+	end
+end
+
 function on_input(self, action_id, action) return false end
 
 function on_message(self, message_id, message, sender)

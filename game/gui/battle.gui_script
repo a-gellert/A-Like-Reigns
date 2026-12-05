@@ -14,6 +14,8 @@ local beacon = require("game.platform.beacon")
 
 local drive
 
+local AUTO_END_DELAY = 0.4 -- нет ни одной доступной карты — ход сам переходит дальше
+
 local function reset_match_state(self)
 	if self.match_seed ~= app_state.seed or self.stage_no ~= app_state.stage_no then
 		self.match_seed = app_state.seed
@@ -98,9 +100,11 @@ local function rebuild(self)
 	inspect_view.hide(self)
 	settings_view.reset(self)
 	reset_match_state(self)
+	self.auto_end_t = nil
 	local L = layout.compute(window.get_size())
 	self.L = L
 	board_view.build(self, L, app_state.match)
+	if not self.bv then return end -- не хватило нод: стол не построен, экран не трогаем
 	hand_view.build(self, L, app_state.match)
 	settings_view.build(self, self.bv.root, L, self.bv.S.menu, "battle", self.bv.S.sound)
 	hand_view.update_buttons(self)
@@ -132,11 +136,32 @@ function init(self)
 	if app_state.match then rebuild(self) end
 end
 
+-- Ход нечем продолжать: маны меньше, чем стоит любая доступная карта.
+local function no_playable_cards(self, state)
+	if not state or state.phase ~= "main" or state.active ~= "A" then return false end
+	if not self.bv or not self.hv then return false end
+	if self.autoplay or app_state.paused or self.fx or self.result then return false end
+	if self.input_locked or settings_view.is_open(self) then return false end
+	local hv = self.hv
+	if hv.selected or hv.held or hv.drag_uid or hv.mode then return false end
+	return #match.legal_plays(state) == 0
+end
+
 function update(self, dt)
 	hand_view.update(self, dt)
 	board_view.update(self, dt, app_state.match)
 	tutorial_view.update(self, dt)
 	settings_view.update(self, dt)
+
+	if no_playable_cards(self, app_state.match) then
+		self.auto_end_t = (self.auto_end_t or 0) + dt
+		if self.auto_end_t >= AUTO_END_DELAY then
+			self.auto_end_t = nil
+			hand_view.end_turn(self)
+		end
+	else
+		self.auto_end_t = nil
+	end
 end
 
 function on_input(self, action_id, action)
