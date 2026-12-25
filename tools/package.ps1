@@ -1,5 +1,5 @@
 # Duel 4x4 - release web bundle.
-# Builds release, patches the web bundle (icon/favicon/Poki) and zips it for upload.
+# Builds release, patches the web bundle (icon, favicon, page) and zips it for Yandex Games / Playgama.
 #
 #   powershell -ExecutionPolicy Bypass -File tools/package.ps1
 #
@@ -25,7 +25,18 @@ try {
     $zip = Join-Path $dist "duel4x4-web.zip"
     if (Test-Path $zip) { Remove-Item $zip -Force }
 
-    Compress-Archive -Path (Join-Path $index.DirectoryName "*") -DestinationPath $zip -CompressionLevel Optimal
+    # not Compress-Archive: PowerShell 5.1 writes "archive\file" with a backslash and the folder breaks on Linux servers
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $app = $index.DirectoryName
+    $pack = [IO.Compression.ZipFile]::Open($zip, "Create")
+    try {
+        foreach ($f in Get-ChildItem $app -Recurse -File) {
+            $name = $f.FullName.Substring($app.Length + 1).Replace("\", "/")
+            if ($name -match "[^\x21-\x7e]") { throw "bad file name for the store: $name" }
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($pack, $f.FullName, $name, "Optimal")
+        }
+    }
+    finally { $pack.Dispose() }
     $sizeMb = [math]::Round((Get-Item $zip).Length / 1MB, 2)
     Write-Host ""
     Write-Host "PACKAGE OK  ($sizeMb MB)" -ForegroundColor Green

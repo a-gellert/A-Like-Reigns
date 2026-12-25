@@ -86,6 +86,7 @@ function M.card_display_value(state, card)
 	if not primary then return 0, nil, 0, 0 end
 
 	local base = util.level_value(primary.amount, lvl) or 0
+	if card.plus and links.effects.primary_op(def.ops) == primary then base = base + card.plus end
 	local value = base
 	if primary.op == "damage" then
 		value = base + M.side_passive_sum(state, card.side, "aura_damage")
@@ -153,7 +154,8 @@ function M.calc_damage(state, src, ref, base, opts)
 			amount = amount + M.side_passive_sum(state, src.side, "spell_power")
 		end
 	end
-	amount = amount + M.fury(state)
+	-- урон черты Командира (kind = "effect") Ярость не усиливает: игроку обещано точное число
+	if opts.kind ~= "effect" then amount = amount + M.fury(state) end
 	if amount < 0 then amount = 0 end
 
 	local unit = util.unit(state, ref)
@@ -185,6 +187,8 @@ function M.kill(ctx, ref)
 	h.statuses = {}
 	util.emit(ctx, { e = "DEATH", target = ref })
 	deck.burn_hero(ctx, ref.side, ref.slot)
+	local t = get_triggers()
+	if t and t.on_hero_death then t.on_hero_death(ctx, ref.side) end
 end
 
 function M.deal_damage(ctx, src, ref, base, opts)

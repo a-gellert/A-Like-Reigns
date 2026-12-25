@@ -6,8 +6,9 @@
 -- setup = {
 --   seed = 123, first = "A",
 --   sides = {
---     A = { heroes = { "paladin", { id = "warrior", hp = 5, skin = "..." }, ... },
---           spells = { { id = "lightning", lvl = 1 }, ... }, commander_hp = 20, golden_slot = nil },
+--     A = { heroes = { "paladin", { id = "warrior", lvl = 3, hp = 5, skin = "..." }, ... },
+--           spells = { { id = "lightning", lvl = 1 }, ... }, commander_hp = 20, golden_slot = nil,
+--           trait = "regen" (черта Командира, game/data/traits_db.lua) },
 --     B = { ... },
 --   },
 -- }
@@ -22,6 +23,7 @@ local effects = require("game.core.effects")
 local triggers = require("game.core.triggers")
 local commands = require("game.core.commands")
 local T = require("game.data.tuning")
+local growth = require("game.data.growth")
 
 local M = {}
 
@@ -31,24 +33,27 @@ local function new_side(state, side_id, cfg)
 			shield = 0, statuses = {} },
 		heroes = {}, deck = {}, hand = {}, discard = {},
 		energy = 0, mulligan_used = false, cards_played = 0, turn_bonus = 0, next_card_bonus = 0,
-		turns_taken = 0,
+		turns_taken = 0, trait = cfg.trait,
 	}
 	for i, entry in ipairs(cfg.heroes or {}) do
 		local id = type(entry) == "table" and entry.id or entry
 		local def = cards.hero(id)
 		assert(def, "unknown hero: " .. tostring(id))
-		local hp = type(entry) == "table" and entry.hp or def.hp
+		local lvl = type(entry) == "table" and entry.lvl or 1
+		local grow = growth.at(lvl)
+		local hp = (type(entry) == "table" and entry.hp or def.hp) + grow.hp
 		local golden = cfg.golden_slot == i
 		if golden then hp = hp + T.golden_hp end
 		side.heroes[i] = {
 			slot = i, def = id, role = def.role, hp = hp, max_hp = hp, shield = 0,
 			statuses = {}, alive = true, golden = golden or nil,
-			skin = type(entry) == "table" and entry.skin or nil,
+			skin = type(entry) == "table" and entry.skin or nil, lvl = lvl > 1 and lvl or nil,
 		}
-		for _, c in ipairs(def.cards) do
+		for ci, c in ipairs(def.cards) do
 			local uid = state.next_uid
 			state.next_uid = uid + 1
-			state.cards[uid] = { uid = uid, def = c.id, side = side_id, owner = i }
+			local plus = grow.plus[ci] or 0
+			state.cards[uid] = { uid = uid, def = c.id, side = side_id, owner = i, plus = plus > 0 and plus or nil }
 			side.deck[#side.deck + 1] = uid
 		end
 	end
@@ -139,7 +144,7 @@ local function play_card(ctx, cmd)
 		end
 	end
 
-	local src = { side = card.side, slot = card.owner or 0, card = def, bonus = bonus }
+	local src = { side = card.side, slot = card.owner or 0, card = def, bonus = bonus, plus = card.plus }
 	effects.run_ops(ctx, owner, def.ops, cmd.target, src, card.lvl)
 
 	if card.owner and not side.heroes[card.owner].alive then

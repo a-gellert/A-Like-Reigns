@@ -4,7 +4,7 @@
 //
 //   node tools/gen_sfx.js
 //
-// Пишет assets/sfx/<имя>.wav и <имя>.sound, main/audio.go (компонент на каждый звук).
+// Пишет assets/sfx/<имя>.wav и <имя>.sound, main/audio.go (компонент на каждый звук и каждую мелодию).
 // Звуки проигрывает game/platform/audio.lua: audio.play("hit").
 'use strict';
 
@@ -144,6 +144,108 @@ S.upgrade = () => {
   return normalize(mix(b, S.coin(), 0.5, 0.18), 0.55);
 };
 
+// ---- карточки, награды, интерфейс
+// удар о дерево: несколько затухающих «досочных» резонансов
+function wood(sec, freqs, d) {
+  const b = buffer(sec);
+  for (const [f, g] of freqs) mix(b, sweep(sec, f, f * 0.97, 0.0008, d), g);
+  return b;
+}
+// россыпь искр: короткие высокие колокольчики в случайные моменты
+function sparkle(b, from, len, count, gain) {
+  const scale = [2093, 2349, 2637, 3136, 3520, 4186];
+  for (let k = 0; k < count; k++) {
+    const f = scale[Math.floor(rnd() * scale.length) % scale.length];
+    mix(b, sweep(0.12, f, f, 0.002, 0.03), gain * (0.5 + rnd() * 0.5), from + len * (k + rnd() * 0.6) / count);
+  }
+  return b;
+}
+// мягкий «колокольчик-струна» для арпеджио
+function chime(sec, f, d) { return bell(sec, [[f, 1], [f * 2, 0.3], [f * 3, 0.1]], d); }
+function arp(sec, notes, step, len, d, gain = 0.7) {
+  const b = buffer(sec);
+  notes.forEach((f, i) => mix(b, chime(len, f, d), gain, i * step));
+  return b;
+}
+S.card_flip = () => {
+  const b = buffer(0.12);
+  mix(b, highpass(noiseSweep(0.07, 2500, 7000, 0.001, 0.014), 1200), 1);
+  mix(b, highpass(noiseBurst(0.02, 0.0003, 0.004), 3000), 0.5, 0.055);
+  mix(b, sweep(0.04, 420, 260, 0.001, 0.01, 'tri'), 0.15, 0.055);
+  return normalize(b, 0.55);
+};
+S.slam = () => {
+  const b = wood(0.25, [[82, 1], [137, 0.55], [233, 0.3], [410, 0.12]], 0.05);
+  mix(b, lowpass(noiseBurst(0.07, 0.0004, 0.012), 2600), 1.1);
+  return normalize(b, 0.9);
+};
+S.energy = () => normalize(mix(bell(0.15, [[2637, 1], [3951, 0.5], [5274, 0.2]], 0.035), highpass(noiseBurst(0.008, 0.0002, 0.002), 5000), 0.2), 0.3);
+S.combo = () => {
+  const b = sweep(0.25, 660, 660, 0.002, 0.06, 'tri');
+  mix(b, sweep(0.2, 1320, 1320, 0.002, 0.035), 0.35);
+  mix(b, sweep(0.1, 1980, 1980, 0.001, 0.015), 0.2);
+  return normalize(b, 0.5);
+};
+S.star = () => normalize(sparkle(arp(0.5, [1319, 1976, 2637], 0.045, 0.4, 0.1), 0.1, 0.3, 7, 0.25), 0.5);
+S.chest_shake = () => {
+  const b = buffer(0.35);
+  for (let k = 0; k < 7; k++) {
+    const at = k * 0.042 + rnd() * 0.012;
+    mix(b, wood(0.06, [[190 + rnd() * 70, 1], [470 + rnd() * 120, 0.5]], 0.012), 0.6 + rnd() * 0.4, at);
+    mix(b, highpass(noiseBurst(0.015, 0.0003, 0.003), 1800), 0.35, at + 0.008);
+  }
+  return normalize(b, 0.6);
+};
+S.chest_open = () => {
+  const b = buffer(0.9);
+  // скрип: низкий «зубчатый» тон с дрожащей амплитудой
+  const creak = sweep(0.28, 95, 190, 0.05, 0.3, 'square');
+  for (let i = 0; i < creak.length; i++) creak[i] *= 0.35 + 0.65 * Math.abs(Math.sin(Math.PI * 34 * i / RATE)) * Math.min(1, (creak.length - i) / 600);
+  mix(b, lowpass(highpass(creak, 250), 1600), 0.6);
+  mix(b, lowpass(noiseBurst(0.25, 0.002, 0.05), 3500), 1, 0.26);
+  mix(b, sweep(0.3, 130, 55, 0.001, 0.08), 0.8, 0.26);
+  [784, 988, 1175, 1568].forEach((f, i) => mix(b, chime(0.5, f, 0.15), 0.28, 0.3 + i * 0.05));
+  sparkle(b, 0.36, 0.45, 12, 0.18);
+  return normalize(b, 0.75);
+};
+S.reward = () => normalize(mix(arp(0.45, [784, 1175, 1568], 0.06, 0.32, 0.09), noiseSweep(0.15, 1500, 6000, 0.05, 0.05), 0.12), 0.5);
+S.reward_rare = () => {
+  const b = arp(0.9, [523, 659, 784, 1046, 1319, 1568], 0.07, 0.5, 0.16, 0.6);
+  mix(b, sweep(0.9, 262, 262, 0.08, 0.35, 'tri'), 0.35);
+  mix(b, noiseSweep(0.4, 800, 7000, 0.25, 0.08), 0.15);
+  return normalize(sparkle(b, 0.42, 0.4, 10, 0.22), 0.65);
+};
+S.levelup = () => {
+  const b = buffer(0.9);
+  const horn = (f, len, at, g) => {
+    const h = sweep(len, f, f, 0.015, len * 0.6, 'tri');
+    mix(h, sweep(len, f * 2, f * 2, 0.02, len * 0.4), 0.3);
+    mix(h, sweep(len, f * 3, f * 3, 0.025, len * 0.3), 0.12);
+    mix(b, h, g, at);
+  };
+  horn(523, 0.16, 0, 0.7); horn(659, 0.16, 0.11, 0.7); horn(784, 0.16, 0.22, 0.7);
+  [523, 659, 784, 1046].forEach(f => horn(f, 0.56, 0.34, 0.45));
+  return normalize(lowpass(b, 5000), 0.65);
+};
+S.quest = () => {
+  const b = buffer(0.4);
+  mix(b, chime(0.3, 659, 0.08), 0.7);
+  mix(b, chime(0.28, 988, 0.09), 0.8, 0.12);
+  return normalize(b, 0.45);
+};
+S.gold_tick = () => normalize(bell(0.05, [[2637, 1], [3951, 0.4]], 0.014), 0.2);
+S.tab = () => normalize(mix(sweep(0.06, 700, 950, 0.001, 0.014, 'tri'), highpass(noiseBurst(0.012, 0.0003, 0.003), 2500), 0.3), 0.3);
+S.whoosh = () => normalize(noiseSweep(0.2, 500, 4500, 0.09, 0.035), 0.45);
+S.finisher = () => {
+  const b = buffer(0.9);
+  mix(b, sweep(0.9, 110, 30, 0.001, 0.26), 1);
+  mix(b, sweep(0.5, 62, 41, 0.002, 0.2), 0.6);
+  mix(b, lowpass(noiseBurst(0.1, 0.0004, 0.022), 4000), 0.9);
+  mix(b, lowpass(noiseBurst(0.9, 0.02, 0.24), 450), 0.9);
+  mix(b, bell(0.7, [[196, 1], [277, 0.6], [523, 0.25]], 0.22), 0.2);
+  return normalize(b, 0.95);
+};
+
 // ---------------------------------------------------------------- WAV и ресурсы Defold
 function wav(samples) {
   const data = Buffer.alloc(samples.length * 2);
@@ -156,18 +258,38 @@ function wav(samples) {
   return Buffer.concat([h, data]);
 }
 
+// Зерно шума закреплено за именем: у первых звуков — их прежние номера, новые дописываются в конец.
+// Так добавление звука не меняет уже существующие файлы.
+const SEED_ORDER = ('burn click coin death deny draw fury heal hit hit_big hover lose pick place play poison shield '
+  + 'shield_break shuffle turn turn_enemy upgrade win card_flip slam energy combo star chest_shake chest_open '
+  + 'reward reward_rare levelup quest gold_tick tab whoosh finisher').split(' ');
+
+// main/audio.go — по всем .sound в assets/sfx и assets/music. Та же функция есть в gen_music.js:
+// итог не зависит от того, какой скрипт запущен последним.
+function writeAudioGo() {
+  let go = '';
+  for (const dir of ['sfx', 'music']) {
+    const abs = path.join(ROOT, 'assets', dir);
+    if (!fs.existsSync(abs)) continue;
+    for (const file of fs.readdirSync(abs).filter(f => f.endsWith('.sound')).sort()) {
+      go += `components {\n  id: "${file.slice(0, -6)}"\n  component: "/assets/${dir}/${file}"\n}\n`;
+    }
+  }
+  fs.writeFileSync(GO, go);
+}
+
 fs.mkdirSync(OUT, { recursive: true });
 const names = Object.keys(S).sort();
 let total = 0;
-const go = [];
 for (const name of names) {
-  seed = 1000 + names.indexOf(name) * 7919; // у каждого звука свой детерминированный шум
+  const index = SEED_ORDER.indexOf(name);
+  if (index < 0) throw new Error(`звук ${name} не внесён в SEED_ORDER`);
+  seed = 1000 + index * 7919; // у каждого звука свой детерминированный шум
   const buf = wav(S[name]());
   total += buf.length;
   fs.writeFileSync(path.join(OUT, `${name}.wav`), buf);
   fs.writeFileSync(path.join(OUT, `${name}.sound`),
     `sound: "/assets/sfx/${name}.wav"\nlooping: 0\ngroup: "sfx"\ngain: 1.0\npan: 0.0\nspeed: 1.0\n`);
-  go.push(`components {\n  id: "${name}"\n  component: "/assets/sfx/${name}.sound"\n}\n`);
 }
-fs.writeFileSync(GO, go.join(''));
+writeAudioGo();
 console.log(`sfx: ${names.length} звуков, ${(total / 1024).toFixed(0)} КБ → ${path.relative(ROOT, OUT)}, ${path.relative(ROOT, GO)}`);

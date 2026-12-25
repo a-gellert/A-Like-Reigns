@@ -1,5 +1,6 @@
--- Локализация MVP: en / ru / pt / tr. Ключи плоские, подстановка {name}.
--- Язык: отладочный duel.lang -> URL-параметр Poki lang -> язык системы -> en.
+-- Локализация: en / ru / pt / tr. Ключи плоские, подстановка {name}.
+-- Язык: отладочный duel.lang -> язык площадки (Bridge) -> язык системы -> en.
+-- Где русский понятнее английского (kk, be, uk, uz…), берём русский.
 -- Отсутствующий ключ не роняет игру: fallback на en, затем сам ключ.
 
 local M = {}
@@ -15,11 +16,14 @@ local locales = {
 
 local current = "en"
 
+local TO_RU = { kk = true, be = true, uk = true, uz = true, ky = true, tg = true, hy = true, az = true, ka = true }
+
 local function normalize(code)
 	if type(code) ~= "string" then return nil end
 	code = code:lower():gsub("_", "-")
 	local short = code:match("^([a-z][a-z])")
 	if short and locales[short] then return short end
+	if short and TO_RU[short] then return "ru" end
 	return nil
 end
 
@@ -49,17 +53,13 @@ function M.detect_language()
 		if ok and v and v ~= "" then code = v end
 	end
 
-	-- Poki сообщает язык через URL-параметр.
-	if not code and poki_sdk and type(poki_sdk.get_url_param) == "function" then
-		local ok, v = pcall(poki_sdk.get_url_param, "lang")
-		if ok and v and v ~= "" then code = v end
-	end
+	-- Площадка знает язык интерфейса игрока.
+	if not code then code = require("game.platform.portal").language() end
 
 	-- Язык системы.
 	if not code and sys and type(sys.get_sys_info) == "function" then
 		local ok, info = pcall(sys.get_sys_info)
-		if ok and type(info) == "table" then code = info.language end
-		if not code then code = info and info.language end
+		if ok and type(info) == "table" then code = info.device_language or info.language end
 	end
 
 	return M.set_language(code or "en")

@@ -13,14 +13,29 @@ high_dpi = 1
 input_method = HiddenInputField
 
 [html5]
+htmlfile = /web/engine_template.html
 scale_mode = stretch
 wasm_streaming = 1
 show_fullscreen_button = 0
 show_made_with_defold = 0
 
 [project]
-title = Duel 4x4
-dependencies#0 = https://github.com/defold/extension-poki-sdk/archive/refs/tags/4.1.0.zip
+title = duel4x4
+version = 2.0.0
+dependencies#0 = https://github.com/playgama/bridge-defold/archive/refs/tags/v2.5.0.zip
+bundle_resources = /res
+custom_resources = /assets/bg
 
 [input]
 game_binding = /input/game.input_bindingc
+
+[gui]
+max_count = 16
+
+[sound]
+max_component_count = 64
+max_sound_instances = 48
+
+[graphics]
+verify_graphics_calls = 0
+texture_profiles = /assets/web.texture_profiles

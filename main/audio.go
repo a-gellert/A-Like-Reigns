@@ -3,12 +3,28 @@ components {
   component: "/assets/sfx/burn.sound"
 }
 components {
+  id: "card_flip"
+  component: "/assets/sfx/card_flip.sound"
+}
+components {
+  id: "chest_open"
+  component: "/assets/sfx/chest_open.sound"
+}
+components {
+  id: "chest_shake"
+  component: "/assets/sfx/chest_shake.sound"
+}
+components {
   id: "click"
   component: "/assets/sfx/click.sound"
 }
 components {
   id: "coin"
   component: "/assets/sfx/coin.sound"
+}
+components {
+  id: "combo"
+  component: "/assets/sfx/combo.sound"
 }
 components {
   id: "death"
@@ -23,8 +39,20 @@ components {
   component: "/assets/sfx/draw.sound"
 }
 components {
+  id: "energy"
+  component: "/assets/sfx/energy.sound"
+}
+components {
+  id: "finisher"
+  component: "/assets/sfx/finisher.sound"
+}
+components {
   id: "fury"
   component: "/assets/sfx/fury.sound"
+}
+components {
+  id: "gold_tick"
+  component: "/assets/sfx/gold_tick.sound"
 }
 components {
   id: "heal"
@@ -41,6 +69,10 @@ components {
 components {
   id: "hover"
   component: "/assets/sfx/hover.sound"
+}
+components {
+  id: "levelup"
+  component: "/assets/sfx/levelup.sound"
 }
 components {
   id: "lose"
@@ -63,6 +95,18 @@ components {
   component: "/assets/sfx/poison.sound"
 }
 components {
+  id: "quest"
+  component: "/assets/sfx/quest.sound"
+}
+components {
+  id: "reward"
+  component: "/assets/sfx/reward.sound"
+}
+components {
+  id: "reward_rare"
+  component: "/assets/sfx/reward_rare.sound"
+}
+components {
   id: "shield"
   component: "/assets/sfx/shield.sound"
 }
@@ -73,6 +117,18 @@ components {
 components {
   id: "shuffle"
   component: "/assets/sfx/shuffle.sound"
+}
+components {
+  id: "slam"
+  component: "/assets/sfx/slam.sound"
+}
+components {
+  id: "star"
+  component: "/assets/sfx/star.sound"
+}
+components {
+  id: "tab"
+  component: "/assets/sfx/tab.sound"
 }
 components {
   id: "turn"
@@ -87,6 +143,22 @@ components {
   component: "/assets/sfx/upgrade.sound"
 }
 components {
+  id: "whoosh"
+  component: "/assets/sfx/whoosh.sound"
+}
+components {
   id: "win"
   component: "/assets/sfx/win.sound"
+}
+components {
+  id: "music_battle"
+  component: "/assets/music/music_battle.sound"
+}
+components {
+  id: "music_boss"
+  component: "/assets/music/music_boss.sound"
+}
+components {
+  id: "music_menu"
+  component: "/assets/music/music_menu.sound"
 }

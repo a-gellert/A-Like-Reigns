@@ -56,6 +56,16 @@ function M.pool(unlocked_ids, seed, size)
 	return picked
 end
 
+-- Отряд по умолчанию: прошлый отряд, если все его герои есть в наборе; недостающих добираем из набора.
+function M.prefill(pool, team)
+	local inpool, used, r = {}, {}, {}
+	for _, id in ipairs(pool) do inpool[id] = true end
+	for _, id in ipairs(team or {}) do
+		if inpool[id] and not used[id] and #r < 4 then used[id] = true; r[#r + 1] = id end
+	end
+	return r
+end
+
 function M.roles(pool)
 	local r = {}
 	for _, id in ipairs(pool) do

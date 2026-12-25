@@ -5,6 +5,9 @@ images {
   image: "/assets/gen/heroes/archer.png"
 }
 images {
+  image: "/assets/gen/heroes/bandit.png"
+}
+images {
   image: "/assets/gen/heroes/bannerman.png"
 }
 images {
@@ -14,10 +17,52 @@ images {
   image: "/assets/gen/heroes/berserker.png"
 }
 images {
+  image: "/assets/gen/heroes/cmdr_baron.png"
+}
+images {
+  image: "/assets/gen/heroes/cmdr_fire.png"
+}
+images {
   image: "/assets/gen/heroes/cmdr_goblin.png"
 }
 images {
+  image: "/assets/gen/heroes/cmdr_hag.png"
+}
+images {
+  image: "/assets/gen/heroes/cmdr_ice.png"
+}
+images {
+  image: "/assets/gen/heroes/cmdr_king.png"
+}
+images {
+  image: "/assets/gen/heroes/cmdr_lich.png"
+}
+images {
   image: "/assets/gen/heroes/cmdr_player.png"
+}
+images {
+  image: "/assets/gen/heroes/cmdr_priest.png"
+}
+images {
+  image: "/assets/gen/heroes/crossbow.png"
+}
+images {
+  image: "/assets/gen/heroes/cultist.png"
+}
+images {
+  image: "/assets/gen/heroes/dark_knight.png"
+}
+images {
+  image: "/assets/gen/heroes/demon.png"
+}
+images {
+  image: "/assets/gen/heroes/frost_orc.png"
+}
+images {
+  image: "/assets/gen/heroes/frost_witch.png"
+}
+images {
+  image: "/assets/gen/heroes/gargoyle.png"
 }
 images {
   image: "/assets/gen/heroes/goblin_brute.png"
@@ -32,7 +77,16 @@ images {
   image: "/assets/gen/heroes/golem.png"
 }
 images {
+  image: "/assets/gen/heroes/guard.png"
+}
+images {
   image: "/assets/gen/heroes/ice_mage.png"
+}
+images {
+  image: "/assets/gen/heroes/imp.png"
+}
+images {
+  image: "/assets/gen/heroes/lava_golem.png"
 }
 images {
   image: "/assets/gen/heroes/orc_guard.png"
@@ -51,6 +105,12 @@ images {
 }
 images {
   image: "/assets/gen/heroes/skeleton_archer.png"
+}
+images {
+  image: "/assets/gen/heroes/swamp_orc.png"
+}
+images {
+  image: "/assets/gen/heroes/swamp_witch.png"
 }
 images {
   image: "/assets/gen/heroes/warrior.png"

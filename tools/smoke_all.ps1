@@ -1,95 +1,46 @@
-# Duel 4x4 - полный smoke-прогон. Падает при любой Lua/JS ошибке или провале проверки.
-# Usage: powershell -ExecutionPolicy Bypass -File tools/smoke_all.ps1
-param(
-    [string]$Out = "captures\smoke_all"
-)
+﻿# Дуэль 4×4 — полный прогон сборки в невидимом браузере (около двух минут, по одному браузеру за раз).
+# Падает при любой ошибке Lua или JS и при любой непройденной проверке expect.
+#   powershell -ExecutionPolicy Bypass -File tools/smoke_all.ps1 [-Only магазин]
+param([string]$Out = "captures\smoke_all", [string]$Only = "")
 
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$index = Get-ChildItem (Join-Path $root "bundle\web") -Recurse -Filter "index.html" -ErrorAction SilentlyContinue |
-    Select-Object -First 1
-if (-not $index) { throw "No build found. Run: powershell -File tools/build.ps1" }
-$bundle = $index.DirectoryName
-$runner = Join-Path $PSScriptRoot "web_smoke.js"
-$outDir = Join-Path $root $Out
-$failed = 0
+$index = Get-ChildItem (Join-Path $root "bundle\web") -Recurse -Filter "index.html" -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $index) { throw "Сборки нет. Сначала: powershell -File tools/build.ps1" }
+$rich = "--save=@" + (Join-Path $PSScriptRoot "web\save_rich.json")
+$log = "expect:window.__log.join(' ')"
+$go = "tap:fight;tap:hero_bannerman;tap:fight"
 
-function Invoke-Smoke([string]$name, [string[]]$extra) {
-    Write-Host "=== $name" -ForegroundColor Cyan
-    $old = $ErrorActionPreference
-    $ErrorActionPreference = "SilentlyContinue"
-    $out = & node $runner $bundle $outDir @extra 2>&1 | Out-String
-    $code = $LASTEXITCODE
-    $ErrorActionPreference = $old
-    ($out -split "`n") | Where-Object { $_ -match 'lua-err|js-err|Lua/JS|shot:' } | ForEach-Object {
-        Write-Host ("  " + $_.TrimEnd())
-    }
-    if ($code -ne 0) {
-        $script:failed++
-        Write-Host "  FAIL $name (exit $code)" -ForegroundColor Red
-    }
-    return $out
+$list = @(
+    @{ name = "первый запуск: бой с подсказкой"; args = @("--size=390x844", "--dpr=2", "--lang=ru"); steps = @(
+        "ready", "wait:1.5", "shot:first", "$log=='game_ready'", "card:0,B1", "wait:1.5", "$log=='game_ready level_started'",
+        "hide", "wait:0.5", "$log.endsWith('level_paused')", "expect:window.__game.paused", "show", "wait:0.8", "$log.endsWith('level_resumed')") },
+    @{ name = "экраны меню и отряд"; args = @("--platform=1", "--lang=en", $rich); steps = @(
+        "ready", "shot:home", "tap:tab_heroes", "tap:hero_warrior", "shot:hero", "tap:close", "tap:tab_quests", "wait:0.4", "shot:quests",
+        "tap:tab_top", "wait:0.6", "shot:top", "tap:tab_home", "tap:fight", "wait:0.6", "shot:draft") },
+    @{ name = "магазин: покупки и ролик"; args = @("--size=1600x900", "--platform=1", "--lang=ru", $rich); steps = @(
+        "ready", "tap:tab_shop", "tap:seg_purchases", "wait:0.6", "shot:iap", "tap:iap_gold_s", "wait:0.6",
+        "$log.includes('buy:gold_s consume:gold_s')", "tap:iap_no_ads", "wait:0.6", "expect:!window.__log.includes('consume:no_ads')",
+        "tap:seg_chests", "tap:chest_free", "tap:chest_close", "tap:chest_ad", "tap:chest_close",
+        "$log.includes('placement:chest ad:rewarded rewarded:opened rewarded:rewarded rewarded:closed')", "shot:shop") },
+    @{ name = "победа, сундук, реклама между боями"; args = @("--platform=1", "--lang=ru", "--cfg=duel.autoplay=1,duel.foe_hp=3", $rich); steps = @(
+        "ready", $go, "until:window.__game.result,40", "wait:2", "shot:win", "tap:next", "tap:chest_close", "wait:2",
+        "$log.includes('level_started level_completed ad:interstitial interstitial:opened interstitial:closed')", "expect:window.__game.screen=='menu'") },
+    @{ name = "поражение и второе дыхание"; args = @("--platform=1", "--lang=ru", "--cfg=duel.autoplay=2,duel.hp=1", $rich); steps = @(
+        "ready", $go, "until:window.__game.buttons.revive,40", "shot:revive", "tap:revive", "wait:2.4",
+        "$log.endsWith('placement:revive ad:rewarded rewarded:opened rewarded:rewarded rewarded:closed level_resumed')",
+        "until:window.__game.buttons.next,40", "wait:1", "shot:lose", "$log.endsWith('level_failed')") },
+    @{ name = "поворот экрана в бою"; args = @("--size=844x390", "--dpr=2", "--lang=tr", $rich); steps = @(
+        "ready", $go, "wait:2.6", "shot:land", "size:390,844", "wait:0.8", "card:0,B0", "wait:1", "size:844,390", "wait:0.8", "tap:end_turn", "wait:2", "shot:land2") }
+)
+
+$failed = @()
+foreach ($s in $list) {
+    if ($Only -and $s.name -notlike "*$Only*") { continue }
+    Write-Host "=== $($s.name)" -ForegroundColor Cyan
+    $a = @((Join-Path $PSScriptRoot "web_smoke.js"), $index.DirectoryName, (Join-Path $root $Out)) + $s.args + @("--steps=" + ($s.steps -join ";"))
+    & node @a | Where-Object { $_ -match "\[fail\]|\[lua|\[js|ready:|ошибок" } | ForEach-Object { Write-Host "  $_" }
+    if ($LASTEXITCODE -ne 0) { $failed += $s.name }
 }
-
-$null = Invoke-Smoke "portrait 720x1280: drag -> end turn -> bot" @(
-    "--size=720x1280",
-    "--steps=wait:6;shot:p_boot;drag:175,1030,100,320;wait:1;shot:p_hit;click:630,740;wait:4;shot:p_bot"
-)
-
-$null = Invoke-Smoke "landscape 1600x900: drag -> end turn -> bot" @(
-    "--size=1600x900",
-    "--steps=wait:6;shot:l_boot;drag:616,775,530,260;wait:1;shot:l_hit;click:1490,800;wait:4;shot:l_bot"
-)
-
-$null = Invoke-Smoke "phone 390x844: load" @(
-    "--size=390x844",
-    "--steps=wait:6;shot:phone"
-)
-
-$null = Invoke-Smoke "autoplay: battle 1 -> draft -> battle 2" @(
-    "--size=720x1280",
-    "--cfg=duel.autoplay=1",
-    "--steps=wait:100;click:360,750;wait:1;click:620,400;click:446,400;click:273,640;click:100,640;wait:0.3;click:585,910;wait:2;shot:a_draft_battle;wait:120;shot:a_battle2_end"
-)
-
-$poki = Invoke-Smoke "poki: gameplay_start только после ввода" @(
-    "--size=720x1280",
-    "--poki=1",
-    "--steps=wait:5;js:window.__pokiLog.filter(function(e){return e.name.indexOf('gameplay')===0}).length;click:630,740;wait:1;js:window.__pokiLog.filter(function(e){return e.name.indexOf('gameplay')===0}).length"
-)
-if ($poki -notmatch '=> 0' -or $poki -notmatch '=> 1') {
-    $failed++
-    Write-Host "  FAIL poki order: expected 0 before input and 1 after" -ForegroundColor Red
-}
-
-$null = Invoke-Smoke "lang ru: battle + draft" @(
-    "--size=720x1280",
-    "--lang=ru",
-    "--steps=wait:5;shot:ru_battle"
-)
-$null = Invoke-Smoke "lang ru: draft" @(
-    "--size=720x1280",
-    "--lang=ru",
-    "--cfg=duel.screen=draft,duel.stage=2",
-    "--steps=wait:5;shot:ru_draft"
-)
-$null = Invoke-Smoke "lang en: battle + draft" @(
-    "--size=720x1280",
-    "--lang=en",
-    "--steps=wait:5;shot:en_battle"
-)
-$null = Invoke-Smoke "lang en: draft" @(
-    "--size=720x1280",
-    "--lang=en",
-    "--cfg=duel.screen=draft,duel.stage=2",
-    "--steps=wait:5;shot:en_draft"
-)
-
-Write-Host ""
-if ($failed -gt 0) {
-    Write-Host "SMOKE ALL FAILED: $failed scenario(s)" -ForegroundColor Red
-    exit 1
-}
-Write-Host "SMOKE ALL OK" -ForegroundColor Green
-Write-Host "Screenshots: $outDir"
-exit 0
+if ($failed.Count) { Write-Host "НЕ ПРОШЛО: $($failed -join '; ')" -ForegroundColor Red; exit 1 }
+Write-Host "ВСЁ ПРОШЛО. Снимки: $Out" -ForegroundColor Green

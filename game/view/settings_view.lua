@@ -1,229 +1,154 @@
--- Меню настроек без текста: шестерёнка → панель из значков.
---   звук вкл/выкл · анимации вкл/выкл · язык (глобус + код) · сброс прогресса (второе нажатие) · закрыть.
--- Пока меню открыто — пауза "menu" (бот не ходит, ввод экрана не принимается).
--- Подключение в экране: build(self, root, L, pos, screen_id) после построения экрана;
--- в on_input первым делом: if settings_view.on_input(self, action_id, action) then return true end
+-- Шестерёнка и окно настроек: звуки, музыка, движение, язык, «сдаться» (в бою), «начать заново».
+-- Пока окно открыто — пауза "menu": бот ждёт, ввод экрана не принимается.
+-- Экран зовёт build после своей постройки и первым отдаёт сюда ввод.
 local app_state = require("game.app_state")
 local settings = require("game.platform.settings")
 local audio = require("game.platform.audio")
-local motion = require("game.view.motion")
-local progress_model = require("game.meta.progress")
+local i18n = require("game.platform.i18n")
+local W = require("game.view.widgets")
 
 local M = {}
+local C = W.C
+local V3 = vmath.vector3
 
-local C = {
-	white = vmath.vector4(1, 1, 1, 1),
-	clear = vmath.vector4(0, 0, 0, 0),
-	dim = vmath.vector4(0.02, 0.02, 0.05, 0.6),
-	panel = vmath.vector4(0.12, 0.10, 0.16, 0.97),
-	off = vmath.vector4(0.5, 0.5, 0.56, 1),
-	danger = vmath.vector4(1, 0.35, 0.3, 1),
-}
-
-local function box(parent, x, y, w, h, color)
-	local n = gui.new_box_node(vmath.vector3(x, y, 0), vmath.vector3(w, h, 0))
-	gui.set_pivot(n, gui.PIVOT_CENTER)
-	if color then gui.set_color(n, color) end
-	if parent then gui.set_parent(n, parent) end
-	return n
-end
-local function sprite(parent, atlas, image, x, y, w, h)
-	local n = box(parent, x, y, w, h)
-	gui.set_texture(n, atlas)
-	gui.play_flipbook(n, image)
-	return n
-end
-local function text(parent, x, y, value, scale)
-	local n = gui.new_text_node(vmath.vector3(x, y, 0), tostring(value))
-	gui.set_font(n, "main")
-	gui.set_pivot(n, gui.PIVOT_CENTER)
-	gui.set_scale(n, vmath.vector3(scale or 1, scale or 1, 1))
-	gui.set_size(n, vmath.vector3(400, 80, 0))
-	gui.set_parent(n, parent)
-	return n
-end
-
-function M.build(self, root, L, pos, screen_id, sound_pos)
-	local sv = { root = root, L = L, screen = screen_id, open = false, t = 0 }
-	local gw, gh = pos.w or 64, pos.h or 64
-	sv.gear = sprite(root, "ui", "btn_stone", pos.x, pos.y, gw, gh)
-	sv.gear_icon = sprite(root, "ui", "ic_gear", pos.x, pos.y, gw * 0.56, gh * 0.56)
-	sv.gear_s = motion.preset("ui", 1)
-	sv.gear_kick = motion.preset("kick_s", 0)
-	if sound_pos then
-		local sw, sh = sound_pos.w or 64, sound_pos.h or 64
-		sv.sound = sprite(root, "ui", "btn_stone", sound_pos.x, sound_pos.y, sw, sh)
-		local st = settings.get(app_state.progress)
-		sv.sound_icon = sprite(root, "ui", st.sound and "ic_sound_on" or "ic_sound_off", sound_pos.x, sound_pos.y, sw * 0.56, sh * 0.56)
-		sv.sound_s = motion.preset("ui", 1)
-		sv.sound_kick = motion.preset("kick_s", 0)
-	end
-	self.sv = sv
-	return sv
-end
-
-local function save()
-	if app_state.progress then progress_model.save(app_state.progress) end
-end
+local open
 
 local function close(self)
 	local sv = self.sv
 	if not sv or not sv.open then return end
 	sv.open = false
-	if sv.panel_root then gui.delete_node(sv.panel_root) end
-	sv.panel_root = nil
+	W.pop_layer(self.ui)
+	gui.delete_node(sv.panel)
+	sv.panel = nil
 	app_state.set_pause("menu", false)
-	audio.play("click")
 	if self.on_menu_closed then self.on_menu_closed(self) end
 end
 
-local function refresh_sound(sv)
-	if not sv.sound_icon then return end
-	local s = settings.get(app_state.progress)
-	gui.play_flipbook(sv.sound_icon, s.sound and "ic_sound_on" or "ic_sound_off")
+-- перерисовать окно на месте (сменился переключатель или язык)
+local function redraw(self)
+	local sv = self.sv
+	W.pop_layer(self.ui)
+	gui.delete_node(sv.panel)
+	open(self, true)
 end
 
-local function refresh_icons(sv)
+local function toggle(self, key)
 	local s = settings.get(app_state.progress)
-	gui.play_flipbook(sv.btn.sound.icon, s.sound and "ic_sound_on" or "ic_sound_off")
-	gui.play_flipbook(sv.btn.motion.icon, s.motion and "ic_motion" or "ic_motion_off")
-	refresh_sound(sv)
-	gui.set_text(sv.lang_text, string.upper(s.lang or require("game.platform.i18n").get_language()))
-	gui.set_color(sv.btn.reset.icon, sv.reset_armed and C.danger or C.white)
+	s[key] = not s[key]
+	settings.apply(app_state.progress)
+	app_state.persist()
+	audio.play("click")
+	redraw(self)
 end
 
-local function open(self)
+local function confirm(self, text, yes, on_yes)
+	local sv = self.sv
+	W.pop_layer(self.ui)
+	gui.delete_node(sv.panel)
+	W.push_layer(self.ui)
+	local L = sv.L
+	sv.panel = W.group(sv.root)
+	gui.set_pivot(sv.panel, gui.PIVOT_SW)
+	W.shade(sv.panel, L)
+	local win = W.group(sv.panel, L.vw / 2, L.vh / 2)
+	W.slice(win, "panel_dark", 0, 0, 540, 330)
+	W.text(win, 0, 72, text, 28, { w = 460, h = 130, wrap = true, color = C.cream })
+	W.button(self.ui, "no", win, -128, -92, 230, 84, "blue", { label = i18n.t("cancel"), on = function() redraw(self) end })
+	W.button(self.ui, "yes", win, 128, -92, 230, 84, "red", { label = yes, on = on_yes })
+end
+
+open = function(self, again)
 	local sv = self.sv
 	local L = sv.L
+	local s = settings.get(app_state.progress)
 	sv.open = true
-	sv.reset_armed = false
-	app_state.set_pause("menu", true)
-	audio.play("click")
-	local pr = box(sv.root, 0, 0, 1, 1, C.clear)
-	gui.set_pivot(pr, gui.PIVOT_SW)
-	sv.panel_root = pr
-	box(pr, L.vw * 0.5, L.vh * 0.5, L.vw * 1.2, L.vh * 1.2, C.dim)
-	local cx, cy = L.vw * 0.5, L.vh * 0.5
-	local win = box(pr, cx, cy, 1, 1, C.clear)
-	gui.set_scale(win, vmath.vector3(0.7, 0.7, 1))
-	gui.animate(win, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTBACK, 0.28)
-	local panel = sprite(win, "ui", "panel", 0, 0, 520, 220)
-	gui.set_slice9(panel, vmath.vector4(20, 20, 20, 20))
-	gui.set_color(panel, C.panel)
-	sv.panel = panel
-	sv.btn = {}
-	local ids = { "sound", "motion", "lang", "reset" }
-	local icons = { sound = "ic_sound_on", motion = "ic_motion", lang = "ic_globe", reset = "ic_trash" }
-	for i, id in ipairs(ids) do
-		local x = -180 + (i - 1) * 120
-		local b = sprite(win, "ui", "btn_wide", x, 0, 100, 100)
-		gui.set_slice9(b, vmath.vector4(18, 18, 18, 18))
-		local icon = sprite(win, "ui", icons[id], x, id == "lang" and 12 or 0, 62, 62)
-		sv.btn[id] = { node = b, icon = icon }
-	end
-	sv.lang_text = text(win, sv.btn and -180 + 2 * 120 or 0, -30, "", 0.6)
-	sv.close = sprite(win, "ui", "ic_close", 250, 100, 56, 56)
-	refresh_icons(sv)
-end
+	W.push_layer(self.ui)
+	sv.panel = W.group(sv.root)
+	gui.set_pivot(sv.panel, gui.PIVOT_SW)
+	local shade = W.shade(sv.panel, L)
+	W.hot(self.ui, "shade", shade, function() close(self) end, { still = true })
 
-local function hit(node, action)
-	return node and gui.pick_node(node, action.x, action.y)
-end
-
--- true — ввод съеден меню
-function M.on_input(self, action_id, action)
-	local sv = self.sv
-	if not sv then return false end
-	if not sv.open then
-		if action.pressed and hit(sv.gear, action) then
-			motion.kick(sv.gear_kick, -0.12 * 22)
-			open(self)
-			return true
-		end
-		if action.pressed and sv.sound and hit(sv.sound, action) then
-			local p = app_state.progress
-			local s = settings.get(p)
-			s.sound = not s.sound
-			settings.apply(p); save()
-			refresh_sound(sv)
-			motion.kick(sv.sound_kick, -0.12 * 22)
-			audio.play("click")
-			return true
-		end
-		return false
+	local rows = { { "sound", s.sound and "ic_sound_on" or "ic_sound_off", s.sound },
+		{ "music", s.music and "ic_music_on" or "ic_music_off", s.music },
+		{ "motion", s.motion and "ic_motion" or "ic_motion_off", s.motion } }
+	local battle = sv.screen == "battle"
+	local w, h = 560, 136 + (#rows + 2) * 92
+	local win = W.group(sv.panel, L.vw / 2, L.vh / 2)
+	if not again then
+		gui.set_scale(win, V3(0.7, 0.7, 1))
+		gui.animate(win, "scale", V3(1, 1, 1), gui.EASING_OUTBACK, 0.26)
 	end
-	if not action.pressed then return true end
-	local p = app_state.progress
-	local s = settings.get(p)
-	if hit(sv.close, action) then close(self); return true end
-	if hit(sv.btn.sound.node, action) then
-		s.sound = not s.sound
-		settings.apply(p); save()
-		audio.play("click")
-	elseif hit(sv.btn.motion.node, action) then
-		s.motion = not s.motion
-		settings.apply(p); save()
-		audio.play("click")
-	elseif hit(sv.btn.lang.node, action) then
-		-- текста в игре почти нет: язык применяется сразу, экран не перестраиваем (меню не закрывается)
-		settings.next_lang(p); save()
-		audio.play("click")
-	elseif hit(sv.btn.reset.node, action) then
-		if sv.reset_armed then
-			sv.reset_armed = false
-			close(self)
-			msg.post("#main", "reset_progress")
-			return true
-		end
-		sv.reset_armed = true
-		sv.reset_t = 0
-		audio.play("deny")
-		gui.set_scale(sv.btn.reset.icon, vmath.vector3(1.3, 1.3, 1))
-		gui.animate(sv.btn.reset.icon, "scale", vmath.vector3(1, 1, 1), gui.EASING_OUTBACK, 0.3)
+	local body = W.slice(win, "panel_dark", 0, 0, w, h)
+	W.hot(self.ui, "body", body, function() end, { still = true, sound = "none" })
+	W.text(win, 0, h / 2 - 52, i18n.t("settings"), 42, { font = "title", color = C.gold })
+	W.button(self.ui, "close", win, w / 2 - 44, h / 2 - 46, 64, 60, "grey", { icon = "ic_close", icon_size = 34, on = function() close(self) end })
+	local y = h / 2 - 138
+	for _, r in ipairs(rows) do
+		W.button(self.ui, r[1], win, 0, y, w - 60, 80, r[3] and "green" or "grey",
+			{ icon = r[2], label = i18n.t(r[1]), px = 29, on = function() toggle(self, r[1]) end })
+		y = y - 92
+	end
+	W.button(self.ui, "language", win, 0, y, w - 60, 80, "blue", { icon = "ic_globe", label = i18n.t("language"), px = 29,
+		on = function()
+			settings.next_lang(app_state.progress)
+			app_state.persist()
+			sv.lang_changed = true
+			redraw(self)
+		end })
+	y = y - 92
+	if battle then
+		W.button(self.ui, "give_up", win, 0, y, w - 60, 80, "red", { icon = "ic_flag", label = i18n.t("give_up"), px = 29,
+			on = function() close(self); msg.post("main:/screens#main", "give_up") end })
 	else
-		-- нажатие мимо панели закрывает меню
-		if not hit(sv.panel, action) then close(self) end
-		return true
+		W.button(self.ui, "reset", win, 0, y, w - 60, 80, "red", { icon = "ic_trash", label = i18n.t("reset"), px = 29,
+			on = function()
+				confirm(self, i18n.t("reset_text"), i18n.t("reset_yes"), function()
+					close(self)
+					msg.post("main:/screens#main", "reset_progress")
+				end)
+			end })
 	end
-	if sv.btn then refresh_icons(sv) end
+end
+
+-- pos: { x, y, w, h } — место шестерёнки
+function M.build(self, root, L, pos, screen)
+	self.sv = { root = root, L = L, screen = screen, open = false }
+	W.button(self.ui, "gear", root, pos.x, pos.y, pos.w, pos.h, "grey", { icon = "ic_gear", icon_size = pos.w * 0.60,
+		on = function()
+			app_state.set_pause("menu", true)
+			if self.on_menu_opened then self.on_menu_opened(self) end
+			open(self)
+		end })
+	if self.sv_keep then
+		self.sv_keep = nil
+		open(self, true)
+	end
+end
+
+-- окно меняет размер: открытые настройки останутся открытыми после перестройки экрана
+function M.keep(self) self.sv_keep = M.is_open(self) or nil end
+
+-- true — ввод забрало окно
+function M.on_input(self, action_id, action)
+	if not self.sv or not self.sv.open then return false end
+	W.input(self.ui, action)
 	return true
 end
 
+-- язык сменили: экран перестраивается после закрытия окна, чтобы подписи обновились
 function M.update(self, dt)
 	local sv = self.sv
-	if not sv or not sv.gear then return end
-	sv.t = sv.t + dt
-	local s = motion.step(sv.gear_s, sv.open and 1.1 or 1, dt) + motion.step(sv.gear_kick, 0, dt)
-	local rot = sv.open and (sv.t * 40 % 360) or 0
-	gui.set_scale(sv.gear, vmath.vector3(s, s, 1))
-	if sv.gear_icon then gui.set_scale(sv.gear_icon, vmath.vector3(s, s, 1)) end
-	gui.set_rotation(sv.gear, vmath.vector3(0, 0, rot))
-	if sv.gear_icon then gui.set_rotation(sv.gear_icon, vmath.vector3(0, 0, rot)) end
-	if sv.sound then
-		local ss = motion.step(sv.sound_s, 1, dt) + motion.step(sv.sound_kick, 0, dt)
-		gui.set_scale(sv.sound, vmath.vector3(ss, ss, 1))
-		if sv.sound_icon then gui.set_scale(sv.sound_icon, vmath.vector3(ss, ss, 1)) end
-	end
-	if sv.reset_armed then
-		sv.reset_t = (sv.reset_t or 0) + dt
-		if sv.reset_t > 2.5 then
-			sv.reset_armed = false
-			if sv.btn then refresh_icons(sv) end
-		end
+	if sv and sv.lang_changed and not sv.open then
+		sv.lang_changed = nil
+		msg.post("#", "resized")
 	end
 end
 
-function M.is_open(self)
-	return self.sv and self.sv.open or false
-end
+function M.is_open(self) return self.sv and self.sv.open or false end
 
--- экран перестраивается (ресайз/язык): закрыть панель без звука, снять паузу меню
+-- экран перестраивается: окно пропадает вместе с корнем, пауза снимается (если окно не вернётся, см. keep)
 function M.reset(self)
-	local sv = self.sv
-	if sv and sv.open then
-		sv.open = false
-		app_state.set_pause("menu", false)
-	end
+	if self.sv and self.sv.open and not self.sv_keep then app_state.set_pause("menu", false) end
 	self.sv = nil
 end
 

@@ -1,14 +1,16 @@
-// Browser smoke test for the HTML5 bundle: serves it locally, drives headless Edge/Chrome over CDP,
-// counts Lua/JS errors and saves screenshots.
+// Проверка веб-сборки в невидимом браузере: поднимает локальный сервер, водит Edge/Chrome по CDP,
+// считает ошибки Lua и JS, снимает экраны.
 //
-// Usage:
-//   node tools/web_smoke.js <bundle_dir> <out_dir> [--size=720x1280] [--secs=8] [--lang=en]
-//        [--cfg=duel.stage=3]
-//        [--steps="wait:6;shot:boot;click:480,300;drag:300,300,200,350;key:Space;js:JSON.stringify(window.__game)"]
+//   node tools/web_smoke.js <папка сборки> <куда снимки> [--size=720x1280] [--lang=ru] [--cfg=duel.stage=3,duel.gold=900]
+//        [--platform=1] [--dpr=2] [--save='{"stage":7}' или --save=@файл.json] [--steps="ready;shot:boot;tap:fight;wait:1"]
 //
-// Steps: wait:<s> | shot:<name> | click:<x>,<y> | drag:<x1>,<y1>,<x2>,<y2> | key:<Key> (Escape, Space, ArrowLeft, F10...)
-//        hold:<Key>,<s> | hide | show (simulated tab visibility change) | js:<expression> (prints the result)
-// Exit code is 1 when Lua/JS errors were seen, so it can gate a build.
+// Шаги: aim:<номер>,<слот> — навести карту и держать | drop — отпустить | ready — дождаться игры | wait:<с> | until:<js>,<с> — ждать условия | shot:<имя>
+//       tap:<кнопка> — по имени из window.__game.buttons | card:<номер>,<слот> — карту руки на цель (B1, A0…)
+//       click:<x>,<y> | drag:<x1>,<y1>,<x2>,<y2> | press / move / release | key:<клавиша> | size:<w>,<h>
+//       hide | show — скрыть и вернуть вкладку | fps | startcast:<имя> / stopcast | js:<выражение>
+//       expect:<js> — ошибка, если не истина. Сообщения площадке собраны в window.__log.
+// --platform=1 — подставная площадка с рекламой, покупками и таблицей рекордов (tools/web/fake_platform.js).
+// Шаг не удался — снимок fail и конец прогона. Код выхода 1 — были ошибки.
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -24,11 +26,12 @@ if (!BUNDLE || BUNDLE.startsWith('--')) {
   console.error('usage: node tools/web_smoke.js <bundle_dir> <out_dir> [--size=WxH] [--steps=...]');
   process.exit(2);
 }
-const opt = { size: '720x1280', secs: '8', lang: '', steps: '', cfg: '', poki: '' };
+const opt = { size: '720x1280', secs: '8', lang: '', steps: '', cfg: '', dpr: '1', save: '', platform: '' };
 for (const a of rest) {
-  const m = a.match(/^--(\w+)=(.*)$/);
+  const m = a.match(/^--(\w+)=([\s\S]*)$/);
   if (m) opt[m[1]] = m[2];
 }
+if (opt.save.startsWith('@')) opt.save = fs.readFileSync(opt.save.slice(1), 'utf8').trim();
 const [VW, VH] = opt.size.split('x').map(Number);
 if (!Number.isFinite(VW) || !Number.isFinite(VH)) {
   console.error('bad --size:', JSON.stringify(opt.size));
@@ -74,11 +77,14 @@ function patchedIndex() {
     if (!re.test(html)) console.error('WARN: engine-setup script tag not found, parameters not injected');
     html = html.replace(re, `$1\nCUSTOM_PARAMETERS["engine_arguments"] = ${JSON.stringify(args)};`);
   }
-  if (opt.poki) {
-    const re = /<\/head>/;
-    if (!re.test(html)) console.error('WARN: </head> not found, Poki mock not injected');
-    html = html.replace(re, '<script>window.DuelPokiTest = true;</script>\n</head>');
-  }
+  // маяк игры и журнал сообщений площадке
+  const boot = `<script>
+window.__smoke = 1; window.__log = [];
+${opt.save ? `try { localStorage.setItem('progress', ${JSON.stringify(opt.save)}); } catch (e) {}` : ''}
+${opt.platform ? 'window.__fake = 1;' : ''}
+${fs.readFileSync(path.join(__dirname, 'web', 'fake_platform.js'), 'utf8')}
+</script>`;
+  html = html.replace('<head>', '<head>\n' + boot).replace('if (engineStarted) return;', 'if (engineStarted) return; __spy();');
   if (opt.lang) {
     html = html.replace('<head>', `<head>\n<script>Object.defineProperty(navigator, 'language', { get: function () { return '${opt.lang}'; } });</script>`);
   }
@@ -87,7 +93,7 @@ function patchedIndex() {
 
 const MIME = {
   '.html': 'text/html', '.js': 'application/javascript', '.wasm': 'application/wasm', '.css': 'text/css',
-  '.png': 'image/png', '.json': 'application/json', '.ogg': 'audio/ogg',
+  '.png': 'image/png', '.json': 'application/json', '.ogg': 'audio/ogg', '.jpg': 'image/jpeg',
 };
 const srv = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
@@ -124,7 +130,8 @@ srv.listen(PORT, '127.0.0.1', async () => {
     if (!proc || proc.killed) return;
     try {
       if (process.platform === 'win32') {
-        spawn('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
+        // дождаться: иначе скрипт выйдет раньше, чем браузер закроется
+        require('child_process').spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
       } else {
         proc.kill('SIGKILL');
       }
@@ -168,13 +175,14 @@ srv.listen(PORT, '127.0.0.1', async () => {
       if (screencast) {
         const p = path.join(OUT, `${screencast.name}_${String(screencast.n++).padStart(4, '0')}.jpg`);
         fs.writeFileSync(p, Buffer.from(d.params.data, 'base64'));
+        screencast.list.push([path.basename(p), d.params.metadata.timestamp]);
       }
       ws.send(JSON.stringify({ id: ++msgId, method: 'Page.screencastFrameAck', params: { sessionId: d.params.sessionId } }));
       return;
     }
     if (d.method === 'Runtime.consoleAPICalled') {
       const line = d.params.args.map(a => a.value !== undefined ? a.value : a.description).join(' ');
-      if (/ERROR:SCRIPT|ERROR:GAMEOBJECT|ERROR:GUI|ERROR:ENGINE|stack traceback|attempt to (index|call|perform|compare|concatenate)/.test(line)) {
+      if (/ERROR:[A-Z]+|stack traceback|attempt to (index|call|perform|compare|concatenate)/.test(line)) {
         errors++;
         console.log('[lua-err]', line.trim());
       } else if (process.env.SMOKE_VERBOSE) console.log('[console]', line.trim());
@@ -188,7 +196,7 @@ srv.listen(PORT, '127.0.0.1', async () => {
   await new Promise(r => ws.addEventListener('open', r));
   await cdp('Runtime.enable');
   await cdp('Page.enable');
-  await cdp('Emulation.setDeviceMetricsOverride', { width: VW, height: VH, deviceScaleFactor: 1, mobile: false });
+  await cdp('Emulation.setDeviceMetricsOverride', { width: VW, height: VH, deviceScaleFactor: Number(opt.dpr), mobile: false });
 
   const shot = async name => {
     const s = await cdp('Page.captureScreenshot', { format: 'png' });
@@ -216,6 +224,17 @@ srv.listen(PORT, '127.0.0.1', async () => {
     return document.visibilityState;
   })()`);
 
+  let aimed = [0, 0];
+  // дальше идти нет смысла: снимок того, что на экране, и конец прогона
+  // координаты из игры — в точках холста, мышь — в точках страницы
+  const K = "(function () { var c = document.querySelector('canvas'); return c && c.clientWidth ? c.width / c.clientWidth : 1; })()";
+  const stop = async why => { errors++; console.log('[fail]', why); await shot('fail'); };
+
+  // список кадров с длительностями: ffmpeg -f concat -i <имя>.txt
+  const castList = c => {
+    const l = c.list;
+    fs.writeFileSync(path.join(OUT, c.name + '.txt'), l.map(([f, t], i) => `file '${f}'\nduration ${(i + 1 < l.length ? l[i + 1][1] - t : 0.04).toFixed(4)}`).join('\n') + '\n');
+  };
   if (!opt.steps) {
     await sleep(Number(opt.secs) * 1000);
     await shot('boot');
@@ -226,6 +245,57 @@ srv.listen(PORT, '127.0.0.1', async () => {
       const arg = idx < 0 ? '' : step.slice(idx + 1);
       const n = arg.split(',').map(Number);
       if (cmd === 'wait') await sleep(n[0] * 1000);
+      else if (cmd === 'ready' || cmd === 'until') {
+        const cut = arg.lastIndexOf(',');
+        const cond = cmd === 'ready' ? "window.__game && !document.getElementById('loader')" : arg.slice(0, cut);
+        const limit = cmd === 'ready' ? 40 : Number(arg.slice(cut + 1));
+        const t0 = Date.now();
+        let ok = false;
+        while (Date.now() - t0 < limit * 1000) {
+          ok = await evalJs(`!!(${cond})`);
+          if (ok) break;
+          await sleep(100);
+        }
+        if (cmd === 'ready') console.log('ready:', ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+        if (!ok) { await stop('не дождались: ' + cond); break; }
+      } else if (cmd === 'expect') {
+        const v = await evalJs(arg);
+        if (!v) { errors++; console.log('[fail] expect', arg, '=>', JSON.stringify(v)); }
+      } else if (cmd === 'tap') {
+        // кнопка может появиться не сразу (анимация, смена экрана): ждём до 5 с
+        let b = null;
+        for (let k = 0; k < 50 && !b; k++) {
+          if (k) await sleep(100);
+          b = await evalJs(`(function () { var g = window.__game, b = g && g.buttons && g.buttons[${JSON.stringify(arg)}], k = ${K}; return b && { x: b.x / k, y: b.y / k }; })()`);
+        }
+        if (!b) {
+          await stop('нет кнопки ' + arg + ', есть: ' + await evalJs('Object.keys((window.__game || {}).buttons || {}).join(" ")'));
+          break;
+        } else {
+          await mouse('mouseMoved', b.x, b.y);
+          await mouse('mousePressed', b.x, b.y);
+          await sleep(80);
+          await mouse('mouseReleased', b.x, b.y);
+          await sleep(250);
+        }
+      } else if (cmd === 'card' || cmd === 'aim') {
+        const [i, slot] = arg.split(',');
+        const p = await evalJs(`(function () { var g = window.__game, h = g.hand.filter(function (c) { return c.playable; })[${Number(i)}], t = g.slots[${JSON.stringify(slot)}], k = ${K}; return h && t && [h.x / k, h.y / k, t.x / k, t.y / k]; })()`);
+        if (!p) { await stop('нет карты ' + arg); break; }
+        await mouse('mouseMoved', p[0], p[1]);
+        await mouse('mousePressed', p[0], p[1]);
+        for (let k = 1; k <= 10; k++) {
+          await sleep(30);
+          await mouse('mouseMoved', p[0] + (p[2] - p[0]) * k / 10, p[1] + (p[3] - p[1]) * k / 10);
+        }
+        await sleep(100);
+        if (cmd === 'aim') { aimed = [p[2], p[3]]; continue; } // карта осталась в руке у цели
+        await mouse('mouseReleased', p[2], p[3]);
+        await sleep(100);
+      } else if (cmd === 'drop') {
+        await mouse('mouseReleased', aimed[0], aimed[1]);
+        await sleep(100);
+      }
       else if (cmd === 'shot') await shot(arg || 'step');
       else if (cmd === 'click') {
         await mouse('mouseMoved', n[0], n[1]);
@@ -262,33 +332,44 @@ srv.listen(PORT, '127.0.0.1', async () => {
         const ms = Number(arg) || 2000;
         const v = await evalJs(`new Promise(resolve => { let n = 0; const t0 = performance.now(); function f(){ n++; if (performance.now() - t0 < ${ms}) requestAnimationFrame(f); else resolve(n / ((performance.now() - t0) / 1000)); } requestAnimationFrame(f); })`);
         console.log('fps:', typeof v === 'number' ? v.toFixed(1) : v);
+      } else if (cmd === 'prof') {
+        // куда уходит время процессора: самые дорогие функции
+        await cdp('Profiler.enable');
+        await cdp('Profiler.start');
+        await sleep(n[0] || 2000);
+        const { profile } = await cdp('Profiler.stop');
+        const self = {}, dt = profile.timeDeltas;
+        const names = Object.fromEntries(profile.nodes.map(x => [x.id, x.callFrame.functionName || '(anon)']));
+        profile.samples.forEach((id, k) => { self[names[id]] = (self[names[id]] || 0) + dt[k] / 1000; });
+        console.log('prof, мс:', Object.entries(self).sort((x, y) => y[1] - x[1]).slice(0, 14).map(x => x[0] + ' ' + x[1].toFixed(0)).join(' | '));
       } else if (cmd === 'screencast') {
         const [name, secs] = arg.split(',');
-        screencast = { name: name || 'cast', n: 0 };
+        screencast = { name: name || 'cast', n: 0, list: [] };
         await cdp('Page.startScreencast', { format: 'jpeg', quality: 82, maxWidth: VW, maxHeight: VH, everyNthFrame: 1 });
         await sleep((Number(secs) || 4) * 1000);
         await cdp('Page.stopScreencast');
         console.log('screencast:', screencast.name, screencast.n, 'frames');
+        castList(screencast);
         screencast = null;
       } else if (cmd === 'startcast') {
-        screencast = { name: arg || 'cast', n: 0 };
+        screencast = { name: arg || 'cast', n: 0, list: [] };
         await cdp('Page.startScreencast', { format: 'jpeg', quality: 82, maxWidth: VW, maxHeight: VH, everyNthFrame: 1 });
         console.log('screencast: start', screencast.name);
       } else if (cmd === 'stopcast') {
         await cdp('Page.stopScreencast');
-        if (screencast) console.log('screencast:', screencast.name, screencast.n, 'frames');
+        if (screencast) { console.log('screencast:', screencast.name, screencast.n, 'frames'); castList(screencast); }
         screencast = null;
       } else if (cmd === 'hide') console.log('visibility:', await setHidden(true));
       else if (cmd === 'show') console.log('visibility:', await setHidden(false));
       else if (cmd === 'js') console.log(`js ${arg} =>`, JSON.stringify(await evalJs(arg)));
       else if (cmd === 'size') {
-        await cdp('Emulation.setDeviceMetricsOverride', { width: n[0], height: n[1], deviceScaleFactor: 1, mobile: false });
+        await cdp('Emulation.setDeviceMetricsOverride', { width: n[0], height: n[1], deviceScaleFactor: Number(opt.dpr), mobile: false });
         await sleep(350);
       }
       else console.error('unknown step', step);
     }
   }
-  console.log(`Lua/JS errors: ${errors}`);
+  console.log(`ошибок: ${errors}`);
   ws.close();
   killBrowser();
   srv.close();

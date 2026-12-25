@@ -1,41 +1,43 @@
-# Duel 4×4
+# Дуэль 4×4: битва героев
 
-Пошаговый карточный баттлер «4 на 4» для HTML5 / Poki: 12 героев, заклинания Командира,
-кампания 1–10, драфт, хаб и сохранение. Портрет 720×1280 и ландшафт 1600×900.
+Пошаговый карточный бой «четыре на четыре» для браузера. Основная площадка — Яндекс Игры,
+связь с площадкой идёт через [Playgama Bridge](https://wiki.playgama.com/), поэтому тот же архив
+подходит и для Playgama.
 
-Сделано на Defold 1.14 (Lua 5.1), ядро боя — чистый Lua без Defold API (детерминированный RNG,
-тесты и симулятор в LuaJIT).
+12 героев, 7 заклинаний, 40 этапов, 8 боссов и бесконечная «Бездна». Русский, английский,
+турецкий, португальский. Телефон и компьютер, портрет и ландшафт.
 
-## Быстрый старт
+Сделано на Defold 1.14. Правила боя и экономика — чистый Lua, который проверяется тестами без движка.
+
+## Собрать и запустить
 
 ```powershell
-powershell -File tools/build.ps1            # debug-сборка → bundle/web
+powershell -File tools/build.ps1            # отладочная сборка → bundle/web
 powershell -File tools/serve.ps1            # http://127.0.0.1:8080/
+powershell -File tools/package.ps1          # релиз → dist/duel4x4-web.zip (его и загружать)
 ```
 
-Release и zip для Poki Inspector:
+Релиз весит 9,6 МБ без сжатия.
+
+## Проверить
 
 ```powershell
-powershell -File tools/build.ps1 -Variant release
-powershell -File tools/package.ps1          # dist/duel4x4-web.zip
-```
-
-## Проверки
-
-```powershell
-powershell -File tools/test.ps1             # 60 юнит-тестов
-powershell -File tools/smoke.ps1 -Size 720x1280 -Steps "wait:6;shot:boot"
-powershell -File tools/smoke_all.ps1        # полный smoke (debug-сборка)
-powershell -File tools/sim.ps1 200 normal 1 # баланс
+powershell -File tools/test.ps1             # правила, экономика, все экраны на подставном движке (~10 с)
+powershell -File tools/smoke_all.ps1        # сборка в невидимом браузере: реклама, покупки, пауза, поворот (~2 мин)
+powershell -File tools/sim_campaign.ps1     # боты проходят поход по экономике
 ```
 
 ## Документы
 
-- `docs/TEST_GUIDE.md` — как играть и что проверять.
-- `docs/ARCHITECTURE.md` — устройство ядра, экранов, сохранения и Poki.
-- `docs/VISUAL.md` — визуальная спецификация.
-- `docs/BALANCE.md` — баланс (решение владельца).
-- `docs/PLAN.md` — порядок работ.
+| Файл | О чём |
+|---|---|
+| [docs/RELEASE_YANDEX.md](docs/RELEASE_YANDEX.md) | что сделать в консоли, чтобы выпустить игру |
+| [docs/ECONOMY.md](docs/ECONOMY.md) | золото, сундуки, реклама, покупки и зачем числа такие |
+| [docs/BALANCE.md](docs/BALANCE.md) | результаты симулятора |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | как устроен код |
+| [docs/TEST_GUIDE.md](docs/TEST_GUIDE.md) | ручная проверка перед выпуском |
+| [docs/VISUAL.md](docs/VISUAL.md) | визуальный стиль |
+| [docs/copy/slopotron.md](docs/copy/slopotron.md) | как писать тексты игры |
+| [store/](store/) | иконка, обложки, снимки, видео и тексты карточки |
 
-Графика — процедурные иллюстрации (`node tools/gen_placeholders.js`): портреты героев,
-резные рамки, стол, пергамент, HUD и эффекты; звук — сгенерированные сэмплы (`tools/gen_sfx.js`).
+Графику рисует код (`node tools/gen_placeholders.js`), звуки и музыку — тоже (`tools/gen_sfx.js`, `tools/gen_music.js`).

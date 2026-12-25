@@ -59,6 +59,25 @@ local function spell_bonus(ctx, src)
 	return 0
 end
 
+-- Операция, которую усиливает уровень героя: первая с уроном, щитом или лечением, иначе бонус хода.
+-- Второй возврат — индекс: им же пользуется цифра на карте (rules.card_display_value).
+local GROWS = { damage = true, shield = true, heal = true }
+function M.primary_op(ops)
+	for i, op in ipairs(ops) do
+		if GROWS[op.op] then return op, i end
+	end
+	for i, op in ipairs(ops) do
+		if op.op == "turn_bonus" or op.op == "next_card_bonus" then return op, i end
+	end
+	return nil, 0
+end
+
+-- прибавка от уровня героя для этой операции карты
+local function plus_for(op, src)
+	if not src or not src.plus or src.plus_op ~= op then return 0 end
+	return src.plus
+end
+
 local OPS = {}
 
 function OPS.damage(ctx, op, ref, owner, src, lvl)
@@ -68,6 +87,7 @@ function OPS.damage(ctx, op, ref, owner, src, lvl)
 		local u = util.unit(state, ref)
 		if u.hp * 100 < u.max_hp * op.below_pct then base = op.alt_amount end
 	end
+	base = base + plus_for(op, src)
 	local pierce = rules.hero_passive(state, owner.side, owner.slot, "pierce") and true or false
 	rules.deal_damage(ctx, src, ref, base, { kind = src and "card" or "effect", pierce = pierce })
 end
@@ -77,11 +97,11 @@ function OPS.self_damage(ctx, op, ref, owner)
 end
 
 function OPS.shield(ctx, op, ref, owner, src, lvl)
-	rules.add_shield(ctx, ref, util.level_value(op.amount, lvl) + spell_bonus(ctx, src))
+	rules.add_shield(ctx, ref, util.level_value(op.amount, lvl) + spell_bonus(ctx, src) + plus_for(op, src))
 end
 
 function OPS.heal(ctx, op, ref, owner, src, lvl)
-	rules.heal(ctx, ref, util.level_value(op.amount, lvl) + spell_bonus(ctx, src))
+	rules.heal(ctx, ref, util.level_value(op.amount, lvl) + spell_bonus(ctx, src) + plus_for(op, src))
 end
 
 function OPS.poison(ctx, op, ref)
@@ -130,7 +150,7 @@ end
 
 function OPS.turn_bonus(ctx, op, ref, owner, src, lvl)
 	local side = ctx.state.sides[owner.side]
-	side.turn_bonus = side.turn_bonus + util.level_value(op.amount, lvl)
+	side.turn_bonus = side.turn_bonus + util.level_value(op.amount, lvl) + plus_for(op, src)
 	util.emit(ctx, { e = "SIDE_BUFF", side = owner.side, buff = "turn_bonus", value = side.turn_bonus })
 end
 
@@ -145,11 +165,14 @@ local SIDE_OPS = { draw = true, energy = true, turn_bonus = true, next_card_bonu
 -- выполнить список операций
 -- owner — ref источника, target — выбранная цель (или nil), src — источник урона карты (или nil), lvl — уровень заклинания
 function M.run_ops(ctx, owner, ops, target, src, lvl)
+	if src and src.plus then src.plus_op = M.primary_op(ops) end
 	for _, op in ipairs(ops) do
 		if ctx.state.phase == "over" then return end
 		local fn = OPS[op.op]
 		if not fn then error("unknown op: " .. tostring(op.op)) end
-		if SIDE_OPS[op.op] then
+		if op.amount and util.level_value(op.amount, lvl) == 0 then
+			-- на этом уровне заклинания операции ещё нет
+		elseif SIDE_OPS[op.op] then
 			fn(ctx, op, nil, owner, src, lvl)
 		else
 			for _, ref in ipairs(M.resolve_targets(ctx, owner, op.to, target)) do

@@ -35,8 +35,11 @@ try {
     New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
     Write-Host "bob: $($jar.Name) | $Variant | wasm-web" -ForegroundColor Cyan
+    # release: textures are packed with BasisU (assets/web.texture_profiles): 4x less video memory on phones
+    $pack = if ($Variant -eq "release") { "true" } else { "false" }
     & $java -cp $jar.FullName com.dynamo.bob.Bob `
         --root $root `
+        --texture-compression $pack `
         --variant $Variant `
         --archive `
         --platform wasm-web `
@@ -52,7 +55,6 @@ try {
         throw "Build finished but index.html was not found under $outDir"
     }
     $patchArgs = @((Join-Path $root "tools\patch_bundle.js"), $index.DirectoryName)
-    if ($Variant -eq "release") { $patchArgs += "--release" }
     & node @patchArgs
     if ($LASTEXITCODE -ne 0) {
         throw "Web bundle patch failed with exit code $LASTEXITCODE"

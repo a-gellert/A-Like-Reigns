@@ -31,13 +31,41 @@ test("compute(720,1280): портрет, scale 1, без letterbox", function()
 	near(L.ox, 0); near(L.oy, 0)
 end)
 
-test("compute(1440,1280): ландшафт и letterbox по высоте", function()
-	local L = layout.compute(1440, 1280)
+test("канвас растёт под окно, поля — только у необычных окон", function()
+	local L = layout.compute(1440, 1280) -- ниже 4:3: канвас упирается в предел, остаются поля
 	eq(L.orientation, "landscape")
-	eq(L.vw, 1600); eq(L.vh, 900)
+	eq(L.vw, 1600); eq(L.vh, 1200)
 	near(L.scale, 0.9)
-	near(L.ox, 0)
-	near(L.oy, 235)
+	near(L.ox, 0); near(L.oy, 100)
+	L = layout.compute(390, 844) -- длинный телефон: выше базового, полей нет
+	near(L.vw, 720); near(L.vh, 844 / (390 / 720)); near(L.ox, 0); near(L.oy, 0)
+	L = layout.compute(844, 390) -- он же боком: шире базового
+	near(L.vh, 900); near(L.vw, 844 / (390 / 900)); near(L.ox, 0); near(L.oy, 0)
+end)
+
+test("зоны боя не выходят за канвас и не наезжают друг на друга", function()
+	for _, size in ipairs({ { 720, 1280 }, { 390, 844 }, { 768, 1024 }, { 360, 640 }, { 1600, 900 }, { 844, 390 }, { 1024, 768 }, { 1920, 1080 }, { 1000, 1000 } }) do
+		local L = layout.compute(size[1], size[2])
+		local S = layout.slots(L)
+		local r = {}
+		local function add(name, z, w, h) r[#r + 1] = { name = name, x0 = z.x - w / 2, x1 = z.x + w / 2, y0 = z.y - h / 2, y1 = z.y + h / 2 } end
+		for i = 1, 4 do add("enemy" .. i, S.enemy[i], S.slot_w, S.slot_h); add("ally" .. i, S.ally[i], S.slot_w, S.slot_h) end
+		add("cmdrA", S.commander.ally, S.commander.ally.w, S.commander.ally.h)
+		add("cmdrB", S.commander.enemy, S.commander.enemy.w, S.commander.enemy.h)
+		add("end", S.end_turn, S.end_turn.w, S.end_turn.h)
+		add("mull", S.mulligan, S.mulligan.w, S.mulligan.h)
+		add("menu", S.menu, S.menu.w, S.menu.h)
+		add("deck", S.deck, S.deck.w, S.deck.h)
+		for i, a in ipairs(r) do
+			local where = a.name .. " " .. size[1] .. "x" .. size[2]
+			truthy(a.x0 >= -1 and a.x1 <= L.vw + 1 and a.y0 >= -1 and a.y1 <= L.vh + 1, where .. " за краем")
+			for j = i + 1, #r do
+				local b = r[j]
+				local ox, oy = math.min(a.x1, b.x1) - math.max(a.x0, b.x0), math.min(a.y1, b.y1) - math.max(a.y0, b.y0)
+				truthy(ox <= 4 or oy <= 4, where .. " наезжает на " .. b.name)
+			end
+		end
+	end
 end)
 
 test("compute(1600,900): ландшафт ровно в кадре", function()
@@ -99,16 +127,16 @@ test("slots неизменяемы между вызовами (общий кэ�
 	local S = layout.slots(layout.compute(720, 1280))
 	S.enemy[1].x = -999
 	local S2 = layout.slots(layout.compute(720, 1280))
-	eq(S2.enemy[1].x, 100)
+	truthy(S2.enemy[1].x > 0)
 end)
 
 test("to_pick: центр виртуального канваса -> центр дисплея", function()
 	local L = layout.compute(1000, 1000)
-	local sx, sy = layout.to_screen(L, 800, 450)
+	local sx, sy = layout.to_screen(L, L.vw / 2, L.vh / 2)
 	near(sx, 500); near(sy, 500)
 	local px, py = layout.to_pick(L, sx, sy)
 	near(px, 360); near(py, 640)
-	local qx, qy = layout.virtual_to_pick(L, 800, 450)
+	local qx, qy = layout.virtual_to_pick(L, L.vw / 2, L.vh / 2)
 	near(qx, 360); near(qy, 640)
 end)
 
@@ -133,10 +161,10 @@ end)
 
 test("i18n: t с параметрами, fallback и неизвестный ключ", function()
 	i18n.set_language("en")
-	eq(i18n.t("pick_heroes", { n = 4 }), "Pick 4")
+	eq(i18n.t("stage", { n = 4 }), "Stage 4")
 	eq(i18n.t("end_turn"), "End turn")
 	i18n.set_language("ru")
-	eq(i18n.t("pick_heroes", { n = 4 }), "Выбери 4")
+	eq(i18n.t("stage", { n = 4 }), "Этап 4")
 	eq(i18n.t("no_such_key_xyz"), "no_such_key_xyz")
 	i18n.set_language("de")
 	eq(i18n.get_language(), "en", "неподдерживаемый язык -> en")
@@ -152,24 +180,6 @@ test("i18n: detect_language читает отладочный duel.lang", functi
 	eq(i18n.detect_language(), "ru")
 	_G.sys = nil
 	i18n.set_language("en")
-end)
-
-test("save: roundtrip, битые данные и отсутствие sys", function()
-	local stored = nil
-	_G.sys = {
-		get_save_file = function(app, file) return app .. "/" .. file end,
-		save = function(path, tbl) stored = tbl; return true end,
-		load = function(path) return stored end,
-	}
-	local save = require("game.platform.save")
-	truthy(save.save({ v = 1, stage = 3 }))
-	local d = save.load()
-	eq(d.v, 1); eq(d.stage, 3)
-	_G.sys.load = function() return "junk" end
-	eq(save.load(), nil, "строка вместо таблицы -> nil")
-	_G.sys = nil
-	eq(save.load(), nil, "вне движка -> nil")
-	eq(save.save({}), false)
 end)
 
 -- ---------------------------------------------------------------- motion

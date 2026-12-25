@@ -17,13 +17,40 @@ images {
   image: "/assets/gen/ui/art_support.png"
 }
 images {
+  image: "/assets/gen/ui/badge_dot.png"
+}
+images {
   image: "/assets/gen/ui/badge_round.png"
+}
+images {
+  image: "/assets/gen/ui/bar_bg.png"
+}
+images {
+  image: "/assets/gen/ui/bar_fill.png"
+}
+images {
+  image: "/assets/gen/ui/btn_blue.png"
 }
 images {
   image: "/assets/gen/ui/btn_end_turn.png"
 }
 images {
+  image: "/assets/gen/ui/btn_gold.png"
+}
+images {
+  image: "/assets/gen/ui/btn_green.png"
+}
+images {
+  image: "/assets/gen/ui/btn_grey.png"
+}
+images {
   image: "/assets/gen/ui/btn_mulligan.png"
+}
+images {
+  image: "/assets/gen/ui/btn_purple.png"
+}
+images {
+  image: "/assets/gen/ui/btn_red.png"
 }
 images {
   image: "/assets/gen/ui/btn_rewarded.png"
@@ -56,6 +83,24 @@ images {
   image: "/assets/gen/ui/card_support.png"
 }
 images {
+  image: "/assets/gen/ui/card_trim_gold.png"
+}
+images {
+  image: "/assets/gen/ui/card_trim_holo.png"
+}
+images {
+  image: "/assets/gen/ui/chest_big.png"
+}
+images {
+  image: "/assets/gen/ui/chest_big_open.png"
+}
+images {
+  image: "/assets/gen/ui/chest_common.png"
+}
+images {
+  image: "/assets/gen/ui/chest_common_open.png"
+}
+images {
   image: "/assets/gen/ui/cost_gem.png"
 }
 images {
@@ -74,6 +119,12 @@ images {
   image: "/assets/gen/ui/deco_rune.png"
 }
 images {
+  image: "/assets/gen/ui/emblem.png"
+}
+images {
+  image: "/assets/gen/ui/fx_beam.png"
+}
+images {
   image: "/assets/gen/ui/fx_burst.png"
 }
 images {
@@ -83,10 +134,22 @@ images {
   image: "/assets/gen/ui/fx_comet.png"
 }
 images {
+  image: "/assets/gen/ui/fx_confetti.png"
+}
+images {
   image: "/assets/gen/ui/fx_crack.png"
 }
 images {
+  image: "/assets/gen/ui/fx_dot.png"
+}
+images {
+  image: "/assets/gen/ui/fx_ember.png"
+}
+images {
   image: "/assets/gen/ui/fx_flame.png"
+}
+images {
+  image: "/assets/gen/ui/fx_foil.png"
 }
 images {
   image: "/assets/gen/ui/fx_glow.png"
@@ -98,10 +161,19 @@ images {
   image: "/assets/gen/ui/fx_orb.png"
 }
 images {
+  image: "/assets/gen/ui/fx_rays.png"
+}
+images {
   image: "/assets/gen/ui/fx_ring.png"
 }
 images {
+  image: "/assets/gen/ui/fx_shard.png"
+}
+images {
   image: "/assets/gen/ui/fx_slash.png"
+}
+images {
+  image: "/assets/gen/ui/fx_smoke.png"
 }
 images {
   image: "/assets/gen/ui/fx_spark.png"
@@ -131,6 +203,12 @@ images {
   image: "/assets/gen/ui/ic_burn.png"
 }
 images {
+  image: "/assets/gen/ui/ic_calendar.png"
+}
+images {
+  image: "/assets/gen/ui/ic_cards.png"
+}
+images {
   image: "/assets/gen/ui/ic_check.png"
 }
 images {
@@ -138,6 +216,12 @@ images {
 }
 images {
   image: "/assets/gen/ui/ic_coin.png"
+}
+images {
+  image: "/assets/gen/ui/ic_coins.png"
+}
+images {
+  image: "/assets/gen/ui/ic_coins_big.png"
 }
 images {
   image: "/assets/gen/ui/ic_crown.png"
@@ -164,6 +248,9 @@ images {
   image: "/assets/gen/ui/ic_gear.png"
 }
 images {
+  image: "/assets/gen/ui/ic_gift.png"
+}
+images {
   image: "/assets/gen/ui/ic_globe.png"
 }
 images {
@@ -173,10 +260,25 @@ images {
   image: "/assets/gen/ui/ic_heart.png"
 }
 images {
+  image: "/assets/gen/ui/ic_heroes.png"
+}
+images {
+  image: "/assets/gen/ui/ic_home.png"
+}
+images {
   image: "/assets/gen/ui/ic_hourglass.png"
 }
 images {
   image: "/assets/gen/ui/ic_ice.png"
+}
+images {
+  image: "/assets/gen/ui/ic_info.png"
+}
+images {
+  image: "/assets/gen/ui/ic_left.png"
+}
+images {
+  image: "/assets/gen/ui/ic_lock.png"
 }
 images {
   image: "/assets/gen/ui/ic_motion.png"
@@ -185,7 +287,16 @@ images {
   image: "/assets/gen/ui/ic_motion_off.png"
 }
 images {
+  image: "/assets/gen/ui/ic_music_off.png"
+}
+images {
+  image: "/assets/gen/ui/ic_music_on.png"
+}
+images {
   image: "/assets/gen/ui/ic_next.png"
+}
+images {
+  image: "/assets/gen/ui/ic_no_ads.png"
 }
 images {
   image: "/assets/gen/ui/ic_pause.png"
@@ -194,7 +305,16 @@ images {
   image: "/assets/gen/ui/ic_pierce.png"
 }
 images {
+  image: "/assets/gen/ui/ic_play.png"
+}
+images {
+  image: "/assets/gen/ui/ic_plus.png"
+}
+images {
   image: "/assets/gen/ui/ic_poison.png"
+}
+images {
+  image: "/assets/gen/ui/ic_quest.png"
 }
 images {
   image: "/assets/gen/ui/ic_refresh.png"
@@ -203,10 +323,16 @@ images {
   image: "/assets/gen/ui/ic_retry.png"
 }
 images {
+  image: "/assets/gen/ui/ic_right.png"
+}
+images {
   image: "/assets/gen/ui/ic_self.png"
 }
 images {
   image: "/assets/gen/ui/ic_shield.png"
+}
+images {
+  image: "/assets/gen/ui/ic_shop.png"
 }
 images {
   image: "/assets/gen/ui/ic_sound_off.png"
@@ -233,6 +359,9 @@ images {
   image: "/assets/gen/ui/ic_trash.png"
 }
 images {
+  image: "/assets/gen/ui/ic_trophy.png"
+}
+images {
   image: "/assets/gen/ui/ic_up.png"
 }
 images {
@@ -242,7 +371,34 @@ images {
   image: "/assets/gen/ui/lock.png"
 }
 images {
+  image: "/assets/gen/ui/medallion.png"
+}
+images {
+  image: "/assets/gen/ui/node_boss.png"
+}
+images {
+  image: "/assets/gen/ui/node_boss_done.png"
+}
+images {
+  image: "/assets/gen/ui/node_current.png"
+}
+images {
+  image: "/assets/gen/ui/node_done.png"
+}
+images {
+  image: "/assets/gen/ui/node_locked.png"
+}
+images {
   image: "/assets/gen/ui/panel.png"
+}
+images {
+  image: "/assets/gen/ui/panel_dark.png"
+}
+images {
+  image: "/assets/gen/ui/panel_inset.png"
+}
+images {
+  image: "/assets/gen/ui/panel_light.png"
 }
 images {
   image: "/assets/gen/ui/parchment.png"
@@ -282,5 +438,20 @@ images {
 }
 images {
   image: "/assets/gen/ui/slot_tank_enemy.png"
+}
+images {
+  image: "/assets/gen/ui/star_off.png"
+}
+images {
+  image: "/assets/gen/ui/star_on.png"
+}
+images {
+  image: "/assets/gen/ui/tab_off.png"
+}
+images {
+  image: "/assets/gen/ui/tab_on.png"
+}
+images {
+  image: "/assets/gen/ui/title_ribbon.png"
 }
 extrude_borders: 2

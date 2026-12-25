@@ -1,26 +1,6 @@
--- Boot-экран: тёмный фон и название. main.script сразу выключает его и включает бой.
-local i18n = require("game.platform.i18n")
-
+-- Тёмный фон, пока main.script читает сохранение. Заставка с гербом — в web/engine_template.html.
 function init(self)
-	msg.post(".", "acquire_input_focus")
-	i18n.detect_language()
-	local w, h = window.get_size()
-	if not w or w <= 0 then w, h = 720, 1280 end
-
 	local bg = gui.new_box_node(vmath.vector3(0, 0, 0), vmath.vector3(8192, 8192, 0))
 	gui.set_pivot(bg, gui.PIVOT_SW)
-	gui.set_color(bg, vmath.vector4(0.09, 0.08, 0.13, 1))
-
-	local title = gui.new_text_node(vmath.vector3(w * 0.5, h * 0.5 + 30, 0), "Duel 4x4")
-	gui.set_font(title, "main")
-	gui.set_pivot(title, gui.PIVOT_CENTER)
-	gui.set_size(title, vmath.vector3(800, 100, 0))
-	gui.set_color(title, vmath.vector4(0.95, 0.83, 0.42, 1))
-	gui.set_scale(title, vmath.vector3(2.4, 2.4, 1))
-
-	self.bg, self.title = bg, title
+	gui.set_color(bg, vmath.vector4(0.08, 0.06, 0.13, 1))
 end
-
-function update(self, dt) end
-function on_input(self, action_id, action) return false end
-function on_message(self, message_id, message, sender) end

@@ -1,79 +1,39 @@
 #!/usr/bin/env node
-// tools/patch_bundle.js — post-build web polish.
-// Copies the app icon and the Poki SDK bridge into the bundle and injects favicon,
-// theme and social meta into Defold's index.html.
-//
-//   node tools/patch_bundle.js "bundle/web" [--release]
-
+// tools/patch_bundle.js — после сборки: иконка и эмблема заставки в папку игры, проверка состава.
+//   node tools/patch_bundle.js "bundle/web/duel4x4"
 'use strict';
-
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const APP = process.argv[2];
-const RELEASE = process.argv.includes('--release');
-if (!APP) {
-  console.error('usage: node tools/patch_bundle.js <app_dir> [--release]');
+const app = path.resolve(process.argv[2] || '');
+const index = path.join(app, 'index.html');
+if (!process.argv[2] || !fs.existsSync(index)) {
+  console.error('usage: node tools/patch_bundle.js <папка с index.html>');
   process.exit(2);
 }
+fs.rmSync(path.join(app, '.gitattributes'), { force: true });
+fs.copyFileSync(path.join(ROOT, 'assets', 'icon.png'), path.join(app, 'icon.png'));
+fs.copyFileSync(path.join(ROOT, 'assets', 'gen', 'ui', 'emblem.png'), path.join(app, 'emblem.png'));
 
-const app = path.resolve(APP);
-const index = path.join(app, 'index.html');
-if (!fs.existsSync(index)) {
-  console.error('index.html not found in', app);
-  process.exit(1);
-}
-
-const ICON = path.join(ROOT, 'assets', 'icon.png');
-const POKI = path.join(ROOT, 'tools', 'web', 'poki.js');
-if (!fs.existsSync(ICON) || !fs.existsSync(POKI)) {
-  console.error('missing assets/icon.png or tools/web/poki.js');
-  process.exit(1);
-}
-fs.copyFileSync(ICON, path.join(app, 'icon.png'));
-let pokiSrc = fs.readFileSync(POKI, 'utf8');
-if (RELEASE) {
-  pokiSrc = pokiSrc.replace('window.DuelPokiTest === true', 'false');
-}
-fs.writeFileSync(path.join(app, 'poki.js'), pokiSrc);
-
-const MARK = '<!-- duel-web-meta -->';
-const META = `${MARK}
-<meta name="theme-color" content="#0b0a12">
-<meta name="description" content="Duel 4x4 - a turn-based card battle of heroes and commanders.">
-<meta property="og:title" content="Duel 4x4">
-<meta property="og:description" content="Turn-based card battle: heroes, spells and commanders. Draft your squad, win the duel.">
-<meta property="og:type" content="website">
-<meta property="og:image" content="icon.png">
-<link rel="icon" type="image/png" sizes="512x512" href="icon.png">
-<link rel="apple-touch-icon" href="icon.png">
-<style id="duel-layout">
-html,body{background:#0b0a12!important;overflow:hidden!important;overscroll-behavior:none;height:100%;}
-body{position:fixed;inset:0;margin:0;}
-.canvas-app-container{background:#0b0a12!important;}
-.canvas-app-canvas-container{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:flex!important;align-items:center!important;justify-content:center!important;}
-#canvas{max-width:100%;max-height:100%;display:block;margin:auto;touch-action:none;}
-.buttons-background{display:none!important;}
-</style>
-<script defer src="poki.js"></script>`;
-
-let html = fs.readFileSync(index, 'utf8');
-// The Defold Poki extension puts a CDN loader in the template. Replace it with the
-// local bridge, which itself loads the real SDK on Poki hosts.
-html = html.replace(/<script[^>]*src=["']https:\/\/game-cdn\.poki\.com\/scripts\/v2\/poki-sdk\.js["'][^>]*>\s*<\/script>/g, '');
-if (!html.includes(MARK)) {
-  if (!html.includes('</head>')) {
-    console.error('no </head> in index.html');
-    process.exit(1);
+// Требования площадки: index.html в корне, рядом конфиг и локальная копия Bridge, имена без пробелов и кириллицы.
+const bad = [];
+let bytes = 0;
+(function walk(dir) {
+  for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, f.name);
+    if (!/^[\w.\-]+$/.test(f.name)) bad.push('имя файла: ' + p);
+    if (f.isDirectory()) walk(p); else bytes += fs.statSync(p).size;
   }
-  html = html.replace('</head>', `${META}\n</head>`);
+})(app);
+for (const f of ['playgama-bridge.js', 'playgama-bridge-config.json', 'dmloader.js', 'icon.png', 'emblem.png']) {
+  if (!fs.existsSync(path.join(app, f))) bad.push('нет файла ' + f);
 }
-if (/<title>[^<]*<\/title>/i.test(html)) {
-  html = html.replace(/<title>[^<]*<\/title>/i, '<title>Duel 4x4</title>');
-} else {
-  html = html.replace('</head>', '<title>Duel 4x4</title>\n</head>');
+try { JSON.parse(fs.readFileSync(path.join(app, 'playgama-bridge-config.json'), 'utf8')); } catch (e) { bad.push('конфиг Bridge: ' + e.message); }
+if (/\{\{/.test(fs.readFileSync(index, 'utf8'))) bad.push('в index.html остались незаполненные {{поля}}');
+if (bytes > 100 * 1024 * 1024) bad.push('больше 100 МБ');
+if (bad.length) {
+  console.error('ПРОВЕРКА СБОРКИ НЕ ПРОШЛА\n  ' + bad.join('\n  '));
+  process.exit(1);
 }
-fs.writeFileSync(index, html);
-
-console.log('WEB PATCH OK (icon, favicon, meta, layout, poki bridge)');
+console.log(`сборка в порядке: ${(bytes / 1048576).toFixed(2)} МБ`);

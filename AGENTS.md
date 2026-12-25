@@ -1,84 +1,61 @@
-# Duel 4×4 — Agent Guidelines
+# Дуэль 4×4 — для агентов
 
-## Shared knowledge
+Перед работой с движком и релизом прочитай базу знаний: `C:\Users\gellert.alexandr\Desktop\JS_Projects\Knowledge\AGENTS.md`.
 
-Перед работой с движком, релизом или шаблонами прочитай базу знаний: `C:\Users\gellert.alexandr\Desktop\JS_Projects\Knowledge\AGENTS.md`.
+## Коротко
 
-## Project facts
+- Defold 1.14, Lua 5.1 в HTML5 и LuaJIT в тестах, `shared_state = 1`, экраны на чистом `gui.*`.
+- Площадка: Яндекс Игры через Playgama Bridge 2.5.0 (расширение в `game.project`). Других SDK нет.
+- `playgama-bridge.js` кладёт в сборку само расширение. С CDN страница ничего не грузит.
+- Канвас: 720×1280 или 1600×900, растёт вместе с окном (`game/view/layout.lua`).
+- Языки: ru, en, tr, pt. Тексты — по `docs/copy/slopotron.md`.
 
-- Engine: Defold 1.14, Lua 5.1 (HTML5) / LuaJIT (десктоп), `shared_state = 1`.
-- Target: HTML5 / Poki, затем CrazyGames и P2P (V2). Бандл release ≈ 6,2 МБ, zip ≈ 3,6 МБ.
-- Ориентации: виртуальный канвас 720×1280 (портрет) и 1600×900 (ландшафт), letterbox.
-- Языки: en, ru, pt, tr (pt/tr пока копии en с `TODO(owner)`).
-- Зависимости: только Poki SDK 4.1.0. Экраны на чистом `gui.*`, без Druid/defold-event.
-- Документы: `docs/PLAN.md` (порядок работ), `docs/ARCHITECTURE.md`, `docs/VISUAL.md`,
-  `docs/BALANCE.md`, `docs/TEST_GUIDE.md`, макет `docs/reference/`.
-- Статус: MVP T01–T13 собран. Арт — процедурные иллюстрации (`tools/gen_placeholders.js`):
-  портреты героев, резные рамки, стол, пергамент, HUD и эффекты; звук — сгенерированные сэмплы.
-
-## Commands
+## Команды
 
 ```powershell
-powershell -File tools/test.ps1                        # 60 юнит-тестов (core + view + meta)
-powershell -File tools/build.ps1                       # debug → bundle/web
-powershell -File tools/build.ps1 -Variant release      # release ≤ 7 МБ (детальный арт)
-powershell -File tools/serve.ps1                       # http://127.0.0.1:8080/
-powershell -File tools/smoke.ps1 -Size 720x1280 -Steps "wait:5;shot:boot"
-powershell -File tools/smoke_all.ps1                   # полный smoke, падает на любой ошибке
-powershell -File tools/package.ps1                     # dist/duel4x4-web.zip
-powershell -File tools/sim.ps1 200 normal 1            # симулятор баланса
+powershell -File tools/test.ps1                   # все тесты
+powershell -File tools/build.ps1 [-Variant release]
+powershell -File tools/smoke_all.ps1 [-Only магазин]
+powershell -File tools/smoke.ps1 -Steps "ready;tap:tab_shop;shot:shop" -Lang ru -Platform -Save "@tools/web/save_rich.json"
+powershell -File tools/package.ps1                # dist/duel4x4-web.zip
+node tools/gen_placeholders.js [имена]            # графика
+node tools/store/parts.js; node tools/store/covers.js; node tools/store/shots.js; node tools/store/video.js   # материалы карточки
 ```
 
-`tools/smoke_all.ps1` запускайте на **debug**-сборке: release отключает `window.DuelPokiTest`
-и проверка мок-рекламы не сработает. Перед релизом: `smoke_all` → `build -Variant release` → `package`.
+Браузер в проверках всегда невидимый и только один за раз.
 
-## Code map
+## Где что
 
-- `main/main.script` — оркестратор: FSM battle → draft → battle → hub, Poki lifecycle, сохранение,
-  единственный `window.set_listener` (рассылает `resized` активному экрану).
-- `main/boot.gui(.gui_script)` — заставка, сразу выключается.
-- `main/main.collection` — один GO `screens`: boot + battle + draft + hub + main.script.
-- `game/core/` — чистая симуляция без Defold API: `match.lua` (API + `revive`), `rules.lua`
-  (цели/урон/`card_display_value`), `effects.lua`, `triggers.lua`, `deck.lua`, `commands.lua`,
-  `rng.lua`, `checksum.lua`, `links.lua` (разрыв циклического require rules ↔ triggers).
-- `game/ai/bot.lua` — жадный бот на копиях состояния.
-- `game/data/` — `heroes_db`, `spells_db`, `stages_db` (1–10, боссы 5/10), `tuning`, `locales/`.
-- `game/meta/` — `campaign.lua` (прогресс/награды/разблокировки/апгрейды), `draft.lua`
-  (пул 8 с ролями), `progress.lua` (save/load, миграция `v`).
-- `game/view/` — `layout.lua` (канвас/слоты/ввод), `board_view.lua`, `hand_view.lua`
-  (drag/Tap-Tap/цели/дим), `motion.lua` (пружины и встряски — ощущение карт и кнопок), `fx_player.lua` + `fx_timing.lua`,
-  `tutorial_view.lua`, `result_view.lua`.
-- `game/platform/` — `poki.lua` (SDK, без дублей, pause), `save.lua`, `i18n.lua`, `beacon.lua`,
-  `audio.lua` (звуки: высота ±8 %, лимит повтора, лесенка, глушение по причинам), `settings.lua` (звук/анимации/язык).
-- `game/view/settings_view.lua` — меню-шестерёнка; `inspect_view.lua` — просмотр карты/героя значками.
-- Звуки: `tools/gen_sfx.js` → `assets/sfx/*.wav|.sound`, `main/audio.go` (компоненты `main:/audio#<имя>`).
-- Пауза — причины в `app_state.set_pause("ad"|"focus"|"menu", on)`; вкладка скрыта → пауза и тишина.
-- `game/gui/` — `battle`, `draft`, `hub` (`.gui` + тонкие `.gui_script`).
-- `game/app_state.lua` — общий модуль состояния приложения (`shared_state = 1`).
-- `tools/` — `test_core.lua`, `test_view.lua`, `test_meta.lua`, `sim.lua`, `build.ps1`, `serve.ps1`,
-  `smoke.ps1`, `smoke_all.ps1`, `web_smoke.js`, `patch_bundle.js`, `package.ps1`,
-  `gen_placeholders.js`, `web/poki.js`.
-- `assets/gen/` — сгенерированные заглушки; атласы `assets/atlas/ui.atlas`, `heroes.atlas`.
+| Папка | Что там |
+|---|---|
+| `main/main.script` | порядок экранов, итог боя, паузы, сохранение |
+| `game/core/` | правила боя: команда на вход, состояние и события на выход |
+| `game/ai/bot.lua` | противник |
+| `game/data/` | герои, заклинания, этапы, черты боссов, экономика, строки |
+| `game/meta/` | поход, экономика, отряд, модель сохранения |
+| `game/platform/` | площадка: `bridge` (вызовы), `portal` (реклама, уровень, время), `iap`, `leaderboard`, `save`; звук, язык, вибрация |
+| `game/view/` | всё, что рисуется: стол, рука, эффекты, окна, вкладки меню (`view/menu/`) |
+| `game/gui/` | тонкие скрипты трёх экранов: `battle`, `draft`, `menu` |
+| `tools/engine_mock.lua` | подставной движок: `test_screens.lua` гоняет на нём настоящие экраны |
+| `tools/web/fake_platform.js` | подставная площадка для браузера: ролики, покупки, рекорды |
 
-## Architecture rules
+## Правила
 
-- Ядро боя — чистый Lua: команды на вход, состояние и события на выход. GUI только проигрывает события.
-- Геймплейный RNG — `game/core/rng.lua` в state матча; `math.random` только в визуальных эффектах.
-- Порядок в ядре — только `ipairs`/индексы; `pairs` не влияет на ход боя.
-- rules ↔ triggers связаны через `game/core/links.lua`; не добавляйте прямой `require` друг друга —
-  сборщик Defold падает на циклической зависимости.
-- Баланс и контент — в `game/data/`, не в логике. Новый эффект = операция в `effects.lua` + тест.
-- Lua 5.1: без `goto`, `//`, битовых операторов, `table.unpack`.
-- Ввод: `window.get_size()` — CSS-пиксели окна; виртуальные координаты — `action.screen_x/screen_y`
-  через `layout.to_virtual`; `action.x/y` и `gui.pick_node` живут в пространстве дисплея 720×1280
-  (`layout.to_pick`). Подробности — в шапке `game/view/layout.lua`.
-- Каждая видимая строка — через `i18n.t("key")`; паритет ключей en/ru/pt/tr проверяет `test_view.lua`.
-- Сохранение: `sys.get_save_file("duel4x4", "progress")`, версия `v = 1`, миграция в `meta/progress.lua`.
-- Отладочные ключи: `duel.stage`, `duel.seed`, `duel.screen=draft|hub`, `duel.gold`, `duel.autoplay`.
+- Правила боя не знают про GUI. Новый эффект карты — операция в `core/effects.lua` и тест.
+- Случайность в игре — только `core/rng.lua`. `math.random` допустим в эффектах.
+- `rules` и `triggers` связаны через `core/links.lua`: прямой `require` друг друга ломает сборщик.
+- **Два `gui.animate` подряд на одно свойство не складываются**: новая анимация стирает прежнюю, даже если у неё есть
+  задержка. Для цепочек есть `W.seq` (`view/widgets.lua`). `engine_mock` на такой ошибке роняет тест.
+- `gui.*` работает только в своём скрипте. Ответы площадки приходят в `main.script`, поэтому `portal` отдаёт
+  результат рекламы через таймер того экрана, который её запросил.
+- Награду сначала записать (`app_state.persist(true)`), потом показывать. Покупку: выдать → сохранить → списать.
+- Цена, валюта и её значок — только из каталога площадки. Отказ каталога прячет вкладку покупок.
+- Пауза — набор причин (`ad`, `host`, `focus`, `menu`). Снимается, когда ушли все.
+- Каждая строка на экране — ключ в `game/data/locales/`, один набор ключей на все языки.
+- Lua 5.1: без `goto`, `//`, `table.unpack`.
 
-## Testing
+## Отладка
 
-- После правки ядра/меты: `tools/test.ps1` зелёный (30 core + 22 view + 8 meta).
-- После правки экрана: `tools/smoke_all.ps1` (0 Lua/JS errors), скриншоты в `captures/smoke_all/`.
-- После правки баланса: `tools/sim.ps1` и запись в `docs/BALANCE.md`.
-- Маяк `window.__game` (только HTML5) — состояние для smoke: экран, ход, рука, слоты, кнопки.
+Ключи сборки (`--cfg=` в `web_smoke.js`): `duel.stage`, `duel.screen=draft|menu`, `duel.gold`,
+`duel.autoplay=1` (за игрока ходит бот) или `2` (игрок пропускает ходы), `duel.hp` и `duel.foe_hp` (здоровье сторон).
+Состояние игры для проверок — `window.__game`, журнал сообщений площадке — `window.__log`; оба есть только при `window.__smoke`.

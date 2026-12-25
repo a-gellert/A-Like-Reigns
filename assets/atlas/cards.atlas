@@ -1,0 +1,94 @@
+images {
+  image: "/assets/gen/cards/art_aegis.png"
+}
+images {
+  image: "/assets/gen/cards/art_alchemist_1.png"
+}
+images {
+  image: "/assets/gen/cards/art_alchemist_2.png"
+}
+images {
+  image: "/assets/gen/cards/art_archer_1.png"
+}
+images {
+  image: "/assets/gen/cards/art_archer_2.png"
+}
+images {
+  image: "/assets/gen/cards/art_bannerman_1.png"
+}
+images {
+  image: "/assets/gen/cards/art_bannerman_2.png"
+}
+images {
+  image: "/assets/gen/cards/art_bard_1.png"
+}
+images {
+  image: "/assets/gen/cards/art_bard_2.png"
+}
+images {
+  image: "/assets/gen/cards/art_battle_cry.png"
+}
+images {
+  image: "/assets/gen/cards/art_berserker_1.png"
+}
+images {
+  image: "/assets/gen/cards/art_berserker_2.png"
+}
+images {
+  image: "/assets/gen/cards/art_golem_1.png"
+}
+images {
+  image: "/assets/gen/cards/art_golem_2.png"
+}
+images {
+  image: "/assets/gen/cards/art_ice_mage_1.png"
+}
+images {
+  image: "/assets/gen/cards/art_ice_mage_2.png"
+}
+images {
+  image: "/assets/gen/cards/art_light_of_life.png"
+}
+images {
+  image: "/assets/gen/cards/art_lightning.png"
+}
+images {
+  image: "/assets/gen/cards/art_mana_surge.png"
+}
+images {
+  image: "/assets/gen/cards/art_meteor.png"
+}
+images {
+  image: "/assets/gen/cards/art_paladin_1.png"
+}
+images {
+  image: "/assets/gen/cards/art_paladin_2.png"
+}
+images {
+  image: "/assets/gen/cards/art_priestess_1.png"
+}
+images {
+  image: "/assets/gen/cards/art_priestess_2.png"
+}
+images {
+  image: "/assets/gen/cards/art_pyromancer_1.png"
+}
+images {
+  image: "/assets/gen/cards/art_pyromancer_2.png"
+}
+images {
+  image: "/assets/gen/cards/art_rogue_1.png"
+}
+images {
+  image: "/assets/gen/cards/art_rogue_2.png"
+}
+images {
+  image: "/assets/gen/cards/art_shield_break.png"
+}
+images {
+  image: "/assets/gen/cards/art_warrior_1.png"
+}
+images {
+  image: "/assets/gen/cards/art_warrior_2.png"
+}
+extrude_borders: 2

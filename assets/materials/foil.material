@@ -1,0 +1,10 @@
+name: "foil"
+tags: "gui"
+vertex_program: "/assets/materials/raw.vp"
+fragment_program: "/assets/materials/foil.fp"
+vertex_space: VERTEX_SPACE_WORLD
+vertex_constants {
+  name: "view_proj"
+  type: CONSTANT_TYPE_VIEWPROJ
+}
+max_page_count: 0

@@ -1,7 +1,11 @@
 script: "/game/gui/draft.gui_script"
 fonts {
   name: "main"
-  font: "/assets/fonts/game_font.font"
+  font: "/assets/fonts/main.font"
+}
+fonts {
+  name: "title"
+  font: "/assets/fonts/title.font"
 }
 textures {
   name: "ui"
@@ -12,9 +16,26 @@ textures {
   texture: "/assets/atlas/heroes.atlas"
 }
 textures {
-  name: "bg"
-  texture: "/assets/gen/bg/table.png"
+  name: "cards"
+  texture: "/assets/atlas/cards.atlas"
+}
+textures {
+  name: "foil"
+  texture: "/assets/gen/ui/fx_foil.png"
 }
 material: "/builtins/materials/gui.material"
 adjust_reference: ADJUST_REFERENCE_DISABLED
-max_nodes: 1024
+max_nodes: 2048
+materials {
+  name: "foil"
+  material: "/assets/materials/foil.material"
+}
+materials {
+  name: "dissolve"
+  material: "/assets/materials/dissolve.material"
+}
+materials {
+  name: "flash"
+  material: "/assets/materials/flash.material"
+}
+max_dynamic_textures: 16

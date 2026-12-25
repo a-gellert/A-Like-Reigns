@@ -3,6 +3,7 @@
 local util = require("game.core.util")
 local cards = require("game.core.cards")
 local links = require("game.core.links")
+local traits_db = require("game.data.traits_db")
 
 local M = {}
 
@@ -19,6 +20,22 @@ local function run_passives(ctx, side_id, trigger)
 		end
 		if ctx.state.phase == "over" then return end
 	end
+end
+
+-- Черта Командира (game/data/traits_db.lua): те же операции, источник — Командир (слот 0).
+local function run_trait(ctx, side_id, trigger)
+	local state = ctx.state
+	if state.phase == "over" then return end
+	local trait = traits_db.traits[state.sides[side_id].trait or ""]
+	if not trait or trait.trigger ~= trigger then return end
+	local ref = util.ref(side_id, 0)
+	util.emit(ctx, { e = "TRAIT", target = ref, trait = state.sides[side_id].trait })
+	get_effects().run_ops(ctx, ref, trait.ops, nil, nil, 1)
+end
+
+-- погиб герой стороны side_id
+function M.on_hero_death(ctx, side_id)
+	run_trait(ctx, side_id, "on_ally_death")
 end
 
 function M.battle_start(ctx)
@@ -46,6 +63,7 @@ end
 function M.turn_end(ctx, side_id)
 	local state = ctx.state
 	run_passives(ctx, side_id, "on_turn_end")
+	run_trait(ctx, side_id, "on_turn_end")
 	if state.phase == "over" then return end
 	for _, h in ipairs(state.sides[side_id].heroes) do
 		local m = h.statuses.atk_mod

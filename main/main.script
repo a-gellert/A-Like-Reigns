@@ -1,194 +1,284 @@
--- main/main.script
--- Оркестратор: FSM battle → draft → battle → hub → draft …, Poki lifecycle, сохранение.
--- Экраны battle/draft/hub — отдельные GUI-компоненты на этом GO.
+-- Оркестратор: загрузка → (первый раз сразу бой 1) → меню ↔ отряд → бой → итог → меню.
+-- Экраны — GUI-компоненты этого же объекта: battle, draft, menu. Показ — "enable" + "show", скрытие — "hide" + "disable".
+-- Здесь же: сохранение, награды за бой, паузы, реклама между боями, готовность для площадки.
 local app_state = require("game.app_state")
-local stages_db = require("game.data.stages_db")
 local match = require("game.core.match")
-local poki = require("game.platform.poki")
-local i18n = require("game.platform.i18n")
 local campaign = require("game.meta.campaign")
+local economy = require("game.meta.economy")
 local progress_model = require("game.meta.progress")
+local stages_db = require("game.data.stages_db")
+local portal = require("game.platform.portal")
+local iap = require("game.platform.iap")
+local leaderboard = require("game.platform.leaderboard")
+local save = require("game.platform.save")
 local audio = require("game.platform.audio")
 local settings = require("game.platform.settings")
+local i18n = require("game.platform.i18n")
 
-local SCREEN_URL = { battle = "#battle", draft = "#draft", hub = "#hub" }
+local SCREENS = { "battle", "draft", "menu" }
+local SAVE_RETRY = 10 -- с: повтор чтения сохранения, если площадка не ответила
 
-local function save_progress()
+local function cfg(key) return sys.get_config_string("duel." .. key, "") end
+
+local function persist(flush)
 	if app_state.progress then progress_model.save(app_state.progress) end
+	if flush then save.flush() end
 end
 
-local function hide_screens()
+-- ---------------------------------------------------------------- экраны
+local function show(name, message)
+	for _, s in ipairs(SCREENS) do
+		if s ~= name then msg.post("#" .. s, "hide"); msg.post("#" .. s, "disable") end
+	end
+	app_state.screen = name
+	app_state.set_pause("menu", false) -- окно настроек осталось на прошлом экране
+	msg.post("#" .. name, "enable")
+	msg.post("#" .. name, "show", message or {})
+end
+
+-- первый кадр, с которым можно играть: снять заставку и сообщить площадке
+local function ready(self)
+	if self.ready then return end
+	self.ready = true
 	msg.post("#boot", "disable")
-	msg.post("#battle", "disable")
-	msg.post("#draft", "disable")
-	msg.post("#hub", "disable")
+	timer.delay(0.1, false, function()
+		if html5 then html5.run("window.duelReady && duelReady()") end
+		portal.game_ready()
+	end)
+end
+
+local function show_menu(tab, note)
+	app_state.match = nil
+	audio.music("menu")
+	show("menu", { tab = tab, note = note })
+end
+
+local function show_draft(stage_no)
+	app_state.match = nil
+	app_state.draft_stage = stage_no
+	audio.music("menu")
+	show("draft")
 end
 
 local function start_battle(stage_no, heroes, golden_slot)
 	local p = app_state.progress
-	p.stage = stage_no
-	local setup, stage = campaign.setup_for_stage(p, heroes or p.team, golden_slot)
-	local state = match.new(setup)
-	app_state.stage_no = stage_no
-	app_state.stage = stage
-	app_state.setup = setup
-	app_state.match = state
-	app_state.seed = setup.seed
-	app_state.golden_slot = golden_slot
-	app_state.screen = "battle"
-	app_state.set_pause("menu", false) -- новый экран — меню закрыто (реклама и вкладка — свои причины)
-	poki.gameplay_stop()
-	hide_screens()
-	msg.post("#battle", "enable")
-	msg.post("#battle", "match_ready", { stage = stage_no })
+	local setup, stage = campaign.setup_for_stage(p, heroes, golden_slot, stage_no)
+	app_state.stage_no, app_state.stage = stage_no, stage
+	app_state.setup, app_state.seed = setup, setup.seed
+	app_state.match = match.new(setup)
+	-- отладка: duel.hp / duel.foe_hp — здоровье стороны (без Щитов), чтобы быстро дойти до поражения или победы
+	for side, hp in pairs({ A = tonumber(cfg("hp")), B = tonumber(cfg("foe_hp")) }) do
+		local s = app_state.match.sides[side]
+		s.commander.hp, s.commander.shield = hp, 0
+		for _, h in pairs(s.heroes) do h.hp, h.shield = hp, 0 end
+	end
+	app_state.report = nil
+	audio.music(stage.boss and "boss" or "battle")
+	portal.event("battle_start", { stage = stage_no, try = (p.fails or 0) + 1 })
+	show("battle")
 end
 
-local function show_draft()
-	local p = app_state.progress
-	app_state.screen = "draft"
-	app_state.stage = stages_db.stages[p.stage] or stages_db.stages[1]
-	app_state.match = nil
-	poki.gameplay_stop()
-	hide_screens()
-	msg.post("#draft", "enable")
-	msg.post("#draft", "draft_setup", {})
+local function open_stage(stage_no)
+	if stages_db.get(stage_no).player_heroes then start_battle(stage_no) else show_draft(stage_no) end
 end
 
-local function show_hub(cleared_stage)
-	local p = app_state.progress
-	app_state.screen = "hub"
-	app_state.stage = stages_db.stages[p.stage] or stages_db.stages[1]
-	app_state.hub_stage = cleared_stage or ((p.stage or 2) - 1)
-	app_state.match = nil
-	poki.gameplay_stop()
-	hide_screens()
-	msg.post("#hub", "enable")
-	msg.post("#hub", "hub_setup", {})
+-- реклама между боями; экран меняется после неё
+local function between(next_fn)
+	portal.interstitial(app_state.stage_no, economy.owns(app_state.progress, "no_ads"), function() next_fn() end)
 end
 
--- Вкладка скрыта/показана: пауза "focus", звук глушится, Poki gameplay_stop.
--- Возврат — с небольшой задержкой, чтобы бот не сходил в первый же кадр.
-local function on_focus(self, visible)
-	if not visible then
-		if app_state.is_paused_by("focus") then return end
-		app_state.set_pause("focus", true)
-		audio.mute("focus", true)
-		poki.gameplay_stop()
-		if app_state.screen == "battle" then msg.post("#battle", "poki_pause") end
+-- ---------------------------------------------------------------- итог боя
+local function finish_battle(won)
+	local p, state, stage_no = app_state.progress, app_state.match, app_state.stage_no
+	local me, foe = state.sides.A.commander, state.sides.B
+	local r
+	if won then
+		r = campaign.on_win(p, stage_no, me.hp / me.max_hp)
+		if r.chest then r.loot = economy.open_chest(p, r.chest) end
 	else
-		if not app_state.is_paused_by("focus") then return end
-		timer.delay(0.3, false, function()
-			app_state.set_pause("focus", false)
-			audio.mute("focus", false)
-			if app_state.screen == "battle" and not app_state.paused then msg.post("#battle", "focus_resume") end
-		end)
+		local killed = 0
+		for _, h in pairs(foe.heroes) do if not h.alive then killed = killed + 1 end end
+		r = campaign.on_lose(p, stage_no, 1 - math.max(0, foe.commander.hp) / foe.commander.max_hp, killed)
+	end
+	r.won, r.stage = won, stage_no
+	r.star_gold = r.star_gold or 0
+	r.max_hp = me.max_hp
+	r.ftue = app_state.stage.ftue
+	-- совет по делу: прошли много раундов — про Ярость, есть что улучшить — про улучшение
+	r.tip = state.turn >= 8 and 1 or economy.upgrades_ready(p) > 0 and 3 or (stage_no % 2 == 0 and 2 or 4)
+	app_state.report = r
+	persist(true)
+	portal.level_end(won)
+	portal.event("battle_end", { stage = stage_no, won = won, stars = r.stars, turns = state.turn, gold = r.gold })
+	if won then leaderboard.submit(campaign.cleared(p)) end
+	msg.post("#battle", "battle_report")
+end
+
+-- ---------------------------------------------------------------- паузы
+local function pause(reason, on)
+	if on == app_state.is_paused_by(reason) then return end
+	app_state.set_pause(reason, on)
+	audio.mute(reason, on)
+	if on then
+		portal.level_pause()
+	elseif not app_state.paused and app_state.screen == "battle" then
+		msg.post("#battle", "unpaused")
 	end
 end
 
-function init(self)
-	app_state.pause_reasons = {}
-	app_state.paused = false
-	poki.init()
-	i18n.detect_language()
-	poki.set_pause_handler(function(paused)
-		self.paused = paused
-		app_state.set_pause("ad", paused)
-		audio.mute("ad", paused)
-		msg.post("#battle", paused and "poki_pause" or "poki_resume")
-	end)
+-- вкладку скрыли: пишем прогресс сразу, потом страницу могут закрыть.
+-- Возврат — с задержкой, чтобы бот не сходил в первый же кадр.
+local function on_focus(self, visible)
+	self.focused = visible
+	if not visible then
+		pause("focus", true)
+		save.flush()
+	else
+		timer.delay(0.3, false, function() if self.focused then pause("focus", false) end end)
+	end
+end
 
-	window.set_listener(function(_, event, data)
+-- ---------------------------------------------------------------- запуск
+local function use_progress(p)
+	app_state.progress = p
+	settings.apply(p)
+	economy.refresh_day(p, app_state.now())
+end
+
+local function after_load(self)
+	local p = app_state.progress
+	iap.restore(p, function() persist(true) end, function(got)
+		if #got > 0 then msg.post("#menu", "refresh", { note = "buy_ok" }) end
+	end)
+	iap.load_catalog(function(ok) if ok then msg.post("#menu", "refresh") end end)
+	leaderboard.submit(campaign.cleared(p))
+	portal.sync_time(function()
+		if economy.refresh_day(app_state.progress, app_state.now()) then msg.post("#menu", "refresh") end
+	end)
+end
+
+-- сохранение не прочиталось: игра идёт на временном прогрессе, запись закрыта, чтение повторяем
+local function retry_load(self)
+	timer.delay(SAVE_RETRY, false, function()
+		progress_model.load(function(p, status)
+			if status == "error" then retry_load(self); return end
+			use_progress(p and progress_model.merge(p, app_state.progress) or app_state.progress)
+			persist(true)
+			after_load(self)
+			msg.post("#menu", "refresh")
+		end)
+	end)
+end
+
+-- отладочный вход: duel.stage / duel.screen / duel.gold в настройках сборки
+local function debug_start(p)
+	local stage, screen, gold = tonumber(cfg("stage")), cfg("screen"), tonumber(cfg("gold"))
+	if gold then p.gold = gold end
+	if stage then
+		p.stage, p.ftue_done = stage, stage > 1
+		campaign.unlock_new(p)
+	end
+	if screen == "draft" then show_draft(p.stage); return true end
+	if screen == "menu" then show_menu("home"); return true end
+	if stage then start_battle(stage); return true end
+	return false
+end
+
+local function start(self, p, status)
+	use_progress(p or campaign.new_progress())
+	p = app_state.progress
+	if not debug_start(p) then
+		if p.ftue_done or p.stage > 1 then
+			show_menu("home", status == "error" and "save_error" or nil)
+		else
+			start_battle(1)
+		end
+	end
+	if status == "error" then retry_load(self) else after_load(self) end
+	ready(self)
+end
+
+function init(self)
+	app_state.pause_reasons, app_state.paused = {}, false
+	app_state.persist = persist
+	app_state.now = portal.time
+	self.focused = true
+	for _, s in ipairs(SCREENS) do msg.post("#" .. s, "disable") end
+
+	portal.set_handlers(pause, function(on) audio.mute("platform", not on) end)
+	portal.init()
+	i18n.detect_language()
+
+	window.set_listener(function(_, event)
 		if event == window.WINDOW_EVENT_FOCUS_LOST or event == window.WINDOW_EVENT_ICONFIED then
 			on_focus(self, false)
 		elseif event == window.WINDOW_EVENT_FOCUS_GAINED or event == window.WINDOW_EVENT_DEICONIFIED then
 			on_focus(self, true)
 		elseif event == window.WINDOW_EVENT_RESIZED then
-			-- ОС/браузер шлёт ресайз пачкой за кадр. Экрану — один раз в update:
-			-- несколько rebuild за один кадр не успевают освободить ноды (удаление
-			-- отложено до конца кадра) и переполняют буфер GUI (max_nodes 1024).
+			-- браузер шлёт изменения размера пачкой: экран перестраивается один раз, в update
 			self.resize_pending = true
 		end
 	end)
 
-	local p = progress_model.load()
-	if not p then p = campaign.new_progress() end
-	app_state.progress = p
-	settings.apply(p) -- звук, анимации, язык из сохранения
-
-	local cfg_stage = tonumber(sys.get_config_string("duel.stage", ""))
-	local cfg_screen = sys.get_config_string("duel.screen", "")
-	local cfg_gold = tonumber(sys.get_config_string("duel.gold", ""))
-	if cfg_gold then p.gold = cfg_gold end
-	if cfg_screen == "draft" then
-		p.stage = cfg_stage or p.stage or 2
-		show_draft()
-	elseif cfg_screen == "hub" then
-		local cleared = cfg_stage or ((p.stage or 4) - 1)
-		p.stage = cleared + 1
-		show_hub(cleared)
-	elseif cfg_stage then
-		p.stage = cfg_stage
-		start_battle(cfg_stage)
-	elseif p.ftue_done and (p.stage or 1) >= 2 then
-		show_draft()
-	else
-		p.stage = 1
-		start_battle(1)
-	end
+	progress_model.load(function(p, status) start(self, p, status) end)
 end
+
+function final(self) save.flush() end
 
 function update(self, dt)
+	audio.update(dt)
 	if self.resize_pending then
 		self.resize_pending = false
-		local url = SCREEN_URL[app_state.screen]
-		if url then msg.post(url, "resized") end
+		if self.ready then msg.post("#" .. app_state.screen, "resized") end
 	end
 end
 
-function on_input(self, action_id, action) return false end
-
-function on_message(self, message_id, message, sender)
-	if message_id == hash("gameplay_start") then
-		poki.gameplay_start()
-	elseif message_id == hash("gameplay_stop") then
-		poki.gameplay_stop()
-	elseif message_id == hash("battle_over") then
-		self.last_result = message
-		local p = app_state.progress
-		local stage_no = message.stage or app_state.stage_no or p.stage
-		if message.winner == "A" then
-			campaign.on_win(p, stage_no)
-			p.team = nil
-			save_progress()
-			app_state.golden_slot = nil
-			print("[main] win stage " .. tostring(stage_no) .. " -> stage " .. tostring(p.stage))
-			if stage_no <= 1 then show_draft() else show_hub(stage_no) end
-		else
-			save_progress()
-			local stage = stages_db.stages[stage_no]
-			if stage and stage.player_heroes then
-				-- бой с фиксированным отрядом (обучение): драфт ничего не меняет — сразу заново
-				print("[main] defeat stage " .. tostring(stage_no) .. " -> restart")
-				start_battle(stage_no)
-			else
-				print("[main] defeat stage " .. tostring(stage_no) .. " -> retry draft")
-				show_draft()
-			end
+function on_message(self, message_id, message)
+	local p = app_state.progress
+	if message_id == hash("battle_over") then
+		finish_battle(app_state.match.winner == "A")
+	elseif message_id == hash("give_up") then
+		local state = app_state.match
+		if state and state.phase ~= "over" then
+			state.phase, state.winner = "over", "B"
+			finish_battle(false)
 		end
+	elseif message_id == hash("result_closed") then
+		local no = app_state.stage_no
+		if message.action == "retry" then
+			between(function() open_stage(no) end)
+		elseif no == 1 and app_state.report and app_state.report.won and app_state.report.first then
+			show_draft(2) -- обучение: второй бой сразу, меню — после него
+		else
+			between(function() show_menu(message.action == "heroes" and "heroes" or "home") end)
+		end
+	elseif message_id == hash("to_draft") then
+		open_stage(message.stage or p.stage)
+	elseif message_id == hash("to_menu") then
+		show_menu("home")
 	elseif message_id == hash("draft_done") then
-		local p = app_state.progress
 		p.team = message.heroes
-		save_progress()
-		start_battle(p.stage, message.heroes, message.golden_slot)
-	elseif message_id == hash("hub_next") then
-		show_draft()
+		persist()
+		start_battle(app_state.draft_stage, message.heroes, message.golden_slot)
 	elseif message_id == hash("reset_progress") then
-		-- сброс из меню: новый прогресс (настройки игрока сохраняем), сразу бой 1
-		local old = app_state.progress
-		local p = campaign.new_progress()
-		if old and old.settings then p.settings = old.settings end
-		app_state.progress = p
-		save_progress()
+		-- новый прогресс; настройки и покупки остаются
+		local fresh = campaign.new_progress()
+		fresh.settings, fresh.rev = p.settings, p.rev
+		for id in pairs(p.iap or {}) do
+			fresh.iap[id] = true
+		end
+		economy.restore_owned(fresh)
+		use_progress(fresh)
+		persist(true)
 		start_battle(1)
+	elseif message_id == hash("authorized") then
+		-- вошёл в аккаунт: у него может быть своё сохранение
+		progress_model.load(function(cloud, status)
+			if status == "error" then return end
+			use_progress(cloud and progress_model.merge(cloud, app_state.progress) or app_state.progress)
+			persist(true)
+			after_load(self)
+			msg.post("#menu", "refresh")
+		end)
 	end
 end
